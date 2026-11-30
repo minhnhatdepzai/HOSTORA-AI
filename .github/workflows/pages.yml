@@ -1,48 +1,63 @@
-name: Publish Kiem thu
+name: Publish HOSTORA report and AI guide
 
 on:
   push:
     branches: [main]
     paths:
       - docs/submission/MINH_CHUNG_20_CA.html
+      - docs/ai-guide/**
       - .github/workflows/pages.yml
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Publish static test report
-    runs-on: ubuntu-latest
+    name: Publish static report and learning guide
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      - name: Checkout public source documents
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            docs/ai-guide
+            docs/submission
+
+      - name: Validate and package exact public assets
+        run: |
+          node --check docs/ai-guide/content.js
+          node --check docs/ai-guide/guide.js
+          node --check docs/ai-guide/package-public.mjs
+          node --check docs/ai-guide/deploy-pages.mjs
+          python3 -c "import xml.etree.ElementTree as ET; ET.parse('docs/ai-guide/full-flow.svg')"
+          node docs/ai-guide/package-public.mjs
 
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v6
-
-      - name: Prepare static site
-        run: |
-          install -d _site
-          install -m 0644 docs/submission/MINH_CHUNG_20_CA.html _site/index.html
-          touch _site/.nojekyll
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
+        id: upload
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: _site
 
-      - name: Deploy GitHub Pages
+      - name: Deploy the uploaded artifact
         id: deployment
-        uses: actions/deploy-pages@v5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+        run: node docs/ai-guide/deploy-pages.mjs

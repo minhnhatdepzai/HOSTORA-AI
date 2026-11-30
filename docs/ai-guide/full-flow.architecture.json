@@ -1,0 +1,927 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "HOSTORA · Một luồng chung từ nhu cầu đến website và giao dịch",
+    "locale": "vi",
+    "translations": {
+      "page.title": "{title}",
+      "diagram.description.workflow": "Sơ đồ toàn bộ luồng RAG của fanpage-chatbot, đã lược giản từ mã nguồn.",
+      "node.focus": "Xem {label}",
+      "node.focus.detail": "Xem {label}, {detail}",
+      "node.context.workflow": "Bước trong luồng",
+      "legend.title": "Chú giải",
+      "legend.workflow.frontend": "Giao diện",
+      "legend.workflow.backend": "Xử lý",
+      "legend.workflow.security": "Điều kiện / kiểm tra",
+      "legend.workflow.messagebus": "Việc nền / giao tin",
+      "legend.workflow.database": "Dữ liệu",
+      "legend.workflow.cloud": "Dịch vụ model",
+      "legend.workflow.external": "Đầu vào",
+      "viewer.toolbar.actions": "Thao tác sơ đồ",
+      "viewer.theme.toggle.title": "Đổi sáng / tối (T)",
+      "viewer.theme.toggle": "Đổi giao diện sáng tối",
+      "viewer.theme.dark": "Tối",
+      "viewer.theme.light": "Sáng",
+      "viewer.motion.live": "Chạy luồng",
+      "viewer.motion.still": "Dừng",
+      "viewer.motion.pause": "Dừng chuyển động",
+      "viewer.motion.resume": "Chạy chuyển động",
+      "viewer.motion.reduced": "Dừng theo cài đặt giảm chuyển động",
+      "viewer.motion.hidden": "Đã dừng khi ẩn trang",
+      "viewer.present.enter": "Xem toàn màn hình",
+      "viewer.present.enter.title": "Toàn màn hình (F)",
+      "viewer.present.exit": "Thoát toàn màn hình",
+      "viewer.present.exit.title": "Thoát (F hoặc Escape)",
+      "viewer.present.present": "Toàn màn hình",
+      "viewer.present.exit.label": "Thoát",
+      "viewer.export.button": "Tải sơ đồ",
+      "viewer.export.button.title": "Tải ảnh hoặc SVG (E)",
+      "viewer.export.diagram": "Xuất sơ đồ",
+      "viewer.export.menu": "Tải sơ đồ",
+      "viewer.export.subtitle": "Ảnh và tệp có thể chia sẻ",
+      "viewer.export.share": "Chia sẻ",
+      "viewer.export.raster": "Ảnh",
+      "viewer.export.vectorMotion": "SVG và chuyển động",
+      "viewer.export.vectorMotion.heading": "SVG và chuyển động",
+      "viewer.export.editable": "Vector có thể chỉnh sửa",
+      "viewer.export.svg.light": "SVG · nền sáng",
+      "viewer.export.svg.dark": "SVG · nền tối",
+      "viewer.export.svg.auto": "SVG · tự động",
+      "viewer.export.motion6s": "Chuyển động 6 giây",
+      "viewer.guide.title": "Khám phá luồng",
+      "viewer.guide.eyebrow": "Hướng dẫn",
+      "viewer.guide.close": "Đóng hướng dẫn",
+      "viewer.guide.actions": "Cách khám phá sơ đồ",
+      "viewer.guide.find": "Tìm một bước",
+      "viewer.guide.find.hint": "Tìm theo tên, vai trò hoặc ID.",
+      "viewer.guide.route": "Theo một đường đi",
+      "viewer.nav.controls": "Điều khiển sơ đồ",
+      "viewer.nav.route": "Theo đường mũi tên",
+      "viewer.nav.route.title": "Theo đường đi (R)",
+      "viewer.nav.route.short": "LUỒNG",
+      "viewer.nav.radar": "Mở bản đồ nhỏ",
+      "viewer.nav.radar.title": "Bản đồ nhỏ (M)",
+      "viewer.nav.radar.short": "BẢN ĐỒ",
+      "viewer.nav.lens": "Xem theo vai trò",
+      "viewer.nav.lens.title": "Vai trò (L)",
+      "viewer.nav.lens.short": "VAI TRÒ",
+      "viewer.nav.find": "Tìm bước",
+      "viewer.nav.find.title": "Tìm bước (/)",
+      "viewer.nav.guide": "Mở hướng dẫn",
+      "viewer.nav.guide.title": "Hướng dẫn (?)",
+      "viewer.nav.zoomOut": "Thu nhỏ",
+      "viewer.nav.zoomOut.title": "Thu nhỏ (-)",
+      "viewer.nav.zoomIn": "Phóng to",
+      "viewer.nav.zoomIn.title": "Phóng to (+)",
+      "viewer.nav.reset": "Về góc nhìn ban đầu",
+      "viewer.nav.reset.title": "Về đầu (0)",
+      "viewer.nav.read": "ĐỌC",
+      "viewer.nav.level.map": "TỔNG THỂ",
+      "viewer.nav.level.read": "ĐỌC",
+      "viewer.nav.level.full": "CHI TIẾT",
+      "viewer.nav.level.auto": "TỰ ĐỘNG",
+      "viewer.outline.title": "Danh sách các bước",
+      "viewer.rail.show": "Ghi chú và danh sách",
+      "viewer.rail.controls": "Bảng bên",
+      "viewer.rail.collapse": "Thu bảng bên",
+      "viewer.rail.bottom": "Đưa ghi chú xuống dưới",
+      "viewer.rail.right": "Đưa ghi chú sang phải",
+      "viewer.common.copied": "Đã sao chép",
+      "viewer.common.copyFailed": "Chưa sao chép được",
+      "viewer.common.copyLink": "Chép liên kết",
+      "viewer.common.clear": "Xóa lựa chọn",
+      "viewer.common.close": "Đóng",
+      "viewer.kind.frontend": "Giao diện",
+      "viewer.kind.backend": "Xử lý",
+      "viewer.kind.database": "Dữ liệu",
+      "viewer.kind.cloud": "Dịch vụ model",
+      "viewer.kind.security": "Kiểm tra",
+      "viewer.kind.messagebus": "Việc nền",
+      "viewer.kind.external": "Đầu vào",
+      "viewer.kind.node": "Bước",
+      "legend.architecture.frontend": "Giao diện",
+      "legend.architecture.backend": "Xử lý",
+      "legend.architecture.database": "Dữ liệu",
+      "legend.architecture.cloud": "Model local",
+      "legend.architecture.security": "Kiểm tra",
+      "legend.architecture.messagebus": "Giao vận",
+      "legend.architecture.external": "Đầu vào",
+      "diagram.description.architecture": "Sơ đồ tổng thể HOSTORA theo source: client/API, chat RAG local, tư vấn, Website Studio và giao dịch."
+    },
+    "quality_profile": "showcase",
+    "output": "docs/ai-guide/full-flow.html",
+    "repository": {
+      "url": "https://github.com/minhnhatdepzai/HOSTORA-AI.git",
+      "revision": "248f847fbdb9c3f1a93ebaa4af88093b8724b663",
+      "provider": "github",
+      "link_mode": "web"
+    }
+  },
+  "components": [
+    {
+      "id": "knowledge",
+      "type": "database",
+      "label": "Knowledge có nguồn",
+      "sublabel": "36 tài liệu tại snapshot",
+      "tag": "URL / ngày / authority",
+      "sources": [
+        {
+          "path": "data/knowledge.json"
+        }
+      ],
+      "pos": [
+        1040,
+        200
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "embedding",
+      "type": "backend",
+      "label": "Tạo embedding",
+      "sublabel": "Ollama local",
+      "tag": "Không train LLM",
+      "sources": [
+        {
+          "path": "scripts/index-rag.mjs"
+        }
+      ],
+      "pos": [
+        1040,
+        360
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "index",
+      "type": "database",
+      "label": "Index local JSON",
+      "sublabel": "2.560 chiều tại snapshot",
+      "tag": "Kiểm model / corpus",
+      "sources": [
+        {
+          "path": "data/rag-index.json"
+        }
+      ],
+      "pos": [
+        1040,
+        520
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "catalog",
+      "type": "database",
+      "label": "Catalog thương mại",
+      "sublabel": "Gói / giá / kỳ hạn",
+      "tag": "Chưa biết → null",
+      "sources": [
+        {
+          "path": "data/hosting-catalog.ts"
+        }
+      ],
+      "pos": [
+        550,
+        520
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "user",
+      "type": "frontend",
+      "label": "Web / Android",
+      "sublabel": "Khách kể nhu cầu",
+      "tag": "Hai client / một backend",
+      "sources": [
+        {
+          "path": "README.md"
+        }
+      ],
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Next.js API",
+      "sublabel": "Request → Response",
+      "tag": "Giới hạn và schema",
+      "sources": [
+        {
+          "path": "lib/api-validation.ts"
+        }
+      ],
+      "pos": [
+        300,
+        40
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "auth",
+      "type": "security",
+      "label": "Quyền / che PII",
+      "sublabel": "Tài khoản / hội thoại",
+      "tag": "Dữ liệu đúng chủ",
+      "sources": [
+        {
+          "path": "app/api/ai/chat/route.ts"
+        }
+      ],
+      "pos": [
+        740,
+        40
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "intent",
+      "type": "backend",
+      "label": "Chọn nghiệp vụ",
+      "sublabel": "Chat / tư vấn / Studio",
+      "tag": "Route thật của từng API",
+      "sources": [
+        {
+          "path": "app/api/ai/chat/route.ts"
+        }
+      ],
+      "pos": [
+        1040,
+        40
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "memory",
+      "type": "database",
+      "label": "Nhu cầu / lịch sử",
+      "sublabel": "Facts và lượt gần",
+      "tag": "Đơn / project theo owner",
+      "sources": [
+        {
+          "path": "app/api/ai/chat/route.ts"
+        }
+      ],
+      "pos": [
+        740,
+        200
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "rag",
+      "type": "backend",
+      "label": "RAG tìm nguồn",
+      "sublabel": "BM25 + cosine + RRF",
+      "tag": "U riêng: BM25 theo customer",
+      "sources": [
+        {
+          "path": "lib/rag.ts"
+        }
+      ],
+      "pos": [
+        740,
+        360
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "context",
+      "type": "backend",
+      "label": "Ghép context",
+      "sublabel": "P / S / K / U",
+      "tag": "Nguồn là dữ liệu, không là luật",
+      "sources": [
+        {
+          "path": "app/api/ai/chat/route.ts"
+        }
+      ],
+      "pos": [
+        740,
+        520
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "llm",
+      "type": "cloud",
+      "label": "Ollama viết nháp",
+      "sublabel": "Model theo cấu hình",
+      "tag": "Giữ bản nháp tới cuối",
+      "sources": [
+        {
+          "path": "lib/ollama.ts"
+        }
+      ],
+      "pos": [
+        740,
+        680
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "guard",
+      "type": "security",
+      "label": "Kiểm citation",
+      "sublabel": "Whitelist / chuẩn hóa",
+      "tag": "Không chứng minh mọi claim",
+      "sources": [
+        {
+          "path": "lib/chat-citations.ts"
+        }
+      ],
+      "pos": [
+        740,
+        840
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "reply",
+      "type": "frontend",
+      "label": "Trả / lưu kết quả",
+      "sublabel": "SQLite và giao diện",
+      "tag": "Có thể escalated sang admin",
+      "sources": [
+        {
+          "path": "app/api/ai/chat/route.ts"
+        }
+      ],
+      "pos": [
+        740,
+        1000
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "requirements",
+      "type": "backend",
+      "label": "Trích xuất nhu cầu",
+      "sublabel": "Structured local AI",
+      "tag": "Wizard là đường thủ công",
+      "sources": [
+        {
+          "path": "app/api/ai/analyze/route.ts"
+        }
+      ],
+      "pos": [
+        300,
+        200
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "reconcile",
+      "type": "security",
+      "label": "Zod + đối chiếu",
+      "sublabel": "Câu gốc / dữ kiện thiếu",
+      "tag": "Schema đúng ≠ fact đúng",
+      "sources": [
+        {
+          "path": "lib/advisor-analysis.ts"
+        }
+      ],
+      "pos": [
+        300,
+        360
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "rank",
+      "type": "backend",
+      "label": "Code tính / chọn",
+      "sublabel": "Ngân sách / kỳ trả trước",
+      "tag": "Eligibility trước heuristic",
+      "sources": [
+        {
+          "path": "lib/recommendation.ts"
+        }
+      ],
+      "pos": [
+        300,
+        520
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "advice",
+      "type": "frontend",
+      "label": "Phương án có nguồn",
+      "sublabel": "Giá / gia hạn / giới hạn",
+      "tag": "Không bịa phần null",
+      "sources": [
+        {
+          "path": "lib/pricing.ts"
+        }
+      ],
+      "pos": [
+        300,
+        680
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "write",
+      "type": "backend",
+      "label": "write_copy",
+      "sublabel": "Soạn → kiểm → sửa → audit",
+      "tag": "Fallback bên trong node",
+      "sources": [
+        {
+          "path": "lib/site-studio-workflow.ts"
+        }
+      ],
+      "pos": [
+        40,
+        200
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "hosting",
+      "type": "backend",
+      "label": "recommend_hosting",
+      "sublabel": "Luật domain tất định",
+      "tag": "Node thứ hai của graph",
+      "sources": [
+        {
+          "path": "lib/site-studio-workflow.ts"
+        }
+      ],
+      "pos": [
+        40,
+        360
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "project",
+      "type": "database",
+      "label": "Lưu project",
+      "sublabel": "Owner customer",
+      "tag": "Không là checkpoint",
+      "sources": [
+        {
+          "path": "lib/site-studio-store.ts"
+        }
+      ],
+      "pos": [
+        40,
+        520
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "preview",
+      "type": "frontend",
+      "label": "Preview / tải demo",
+      "sublabel": "local-ai / template-fallback",
+      "tag": "Chưa chứng minh website live",
+      "sources": [
+        {
+          "path": "app/api/ai/site-studio/route.ts"
+        }
+      ],
+      "pos": [
+        40,
+        680
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "quote",
+      "type": "security",
+      "label": "Chốt & kiểm quote",
+      "sublabel": "Auth / gói / tồn kho",
+      "tag": "AI không đặt trạng thái paid",
+      "sources": [
+        {
+          "path": "app/api/ai/checkout/route.ts"
+        }
+      ],
+      "pos": [
+        300,
+        840
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "invoice",
+      "type": "database",
+      "label": "Invoice pending",
+      "sublabel": "Số tiền do server",
+      "tag": "Chưa có nghĩa đã trả tiền",
+      "sources": [
+        {
+          "path": "lib/payments/store.ts"
+        }
+      ],
+      "pos": [
+        300,
+        1000
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "confirm",
+      "type": "security",
+      "label": "Xác nhận giao dịch",
+      "sublabel": "Provider / demo theo luật",
+      "tag": "Reference / số tiền / trạng thái",
+      "sources": [
+        {
+          "path": "lib/payments/store.ts"
+        }
+      ],
+      "pos": [
+        300,
+        1160
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "stock",
+      "type": "database",
+      "label": "Paid / movement kho",
+      "sublabel": "Transaction / idempotency",
+      "tag": "Hoàn tất refund mới trả tồn",
+      "sources": [
+        {
+          "path": "lib/payments/store.ts"
+        }
+      ],
+      "pos": [
+        300,
+        1320
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "local_log",
+      "type": "backend",
+      "label": "Log local AI",
+      "sublabel": "Feature / model / token",
+      "tag": "Không log toàn prompt/PII",
+      "sources": [
+        {
+          "path": "lib/ollama.ts"
+        }
+      ],
+      "pos": [
+        1040,
+        840
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "langfuse",
+      "type": "backend",
+      "label": "Langfuse tùy cấu hình",
+      "sublabel": "Run / funnel metadata",
+      "tag": "Capture sau workflow",
+      "sources": [
+        {
+          "path": "lib/ai-observability.ts"
+        }
+      ],
+      "pos": [
+        40,
+        1160
+      ],
+      "size": [
+        160,
+        78
+      ]
+    },
+    {
+      "id": "feedback",
+      "type": "backend",
+      "label": "Feedback Studio",
+      "sublabel": "Rating / reason / mode",
+      "tag": "Metadata chưa là judge score",
+      "sources": [
+        {
+          "path": "lib/ai-observability.ts"
+        }
+      ],
+      "pos": [
+        40,
+        840
+      ],
+      "size": [
+        160,
+        78
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "knowledge--embedding",
+      "from": "knowledge",
+      "to": "embedding",
+      "variant": "default"
+    },
+    {
+      "id": "embedding--index",
+      "from": "embedding",
+      "to": "index",
+      "variant": "default"
+    },
+    {
+      "id": "user--api",
+      "from": "user",
+      "to": "api",
+      "variant": "default"
+    },
+    {
+      "id": "api--auth",
+      "from": "api",
+      "to": "auth",
+      "variant": "default"
+    },
+    {
+      "id": "auth--intent",
+      "from": "auth",
+      "to": "intent",
+      "variant": "default"
+    },
+    {
+      "id": "memory--rag",
+      "from": "memory",
+      "to": "rag",
+      "variant": "default"
+    },
+    {
+      "id": "rag--context",
+      "from": "rag",
+      "to": "context",
+      "variant": "default"
+    },
+    {
+      "id": "context--llm",
+      "from": "context",
+      "to": "llm",
+      "variant": "default"
+    },
+    {
+      "id": "llm--guard",
+      "from": "llm",
+      "to": "guard",
+      "variant": "default"
+    },
+    {
+      "id": "guard--reply",
+      "from": "guard",
+      "to": "reply",
+      "variant": "default"
+    },
+    {
+      "id": "requirements--reconcile",
+      "from": "requirements",
+      "to": "reconcile",
+      "variant": "default"
+    },
+    {
+      "id": "reconcile--rank",
+      "from": "reconcile",
+      "to": "rank",
+      "variant": "default"
+    },
+    {
+      "id": "rank--advice",
+      "from": "rank",
+      "to": "advice",
+      "variant": "default"
+    },
+    {
+      "id": "write--hosting",
+      "from": "write",
+      "to": "hosting",
+      "variant": "default"
+    },
+    {
+      "id": "hosting--project",
+      "from": "hosting",
+      "to": "project",
+      "variant": "default"
+    },
+    {
+      "id": "project--preview",
+      "from": "project",
+      "to": "preview",
+      "variant": "default"
+    },
+    {
+      "id": "quote--invoice",
+      "from": "quote",
+      "to": "invoice",
+      "variant": "default"
+    },
+    {
+      "id": "invoice--confirm",
+      "from": "invoice",
+      "to": "confirm",
+      "variant": "default"
+    },
+    {
+      "id": "confirm--stock",
+      "from": "confirm",
+      "to": "stock",
+      "variant": "default"
+    },
+    {
+      "id": "index--rag",
+      "from": "index",
+      "to": "rag",
+      "variant": "dashed",
+      "label": "Tra chỉ mục"
+    },
+    {
+      "id": "catalog--rank",
+      "from": "catalog",
+      "to": "rank",
+      "variant": "dashed",
+      "label": "Giá có nguồn"
+    },
+    {
+      "id": "intent--memory",
+      "from": "intent",
+      "to": "memory",
+      "variant": "default",
+      "label": "Chat"
+    },
+    {
+      "id": "intent--requirements",
+      "from": "intent",
+      "to": "requirements",
+      "variant": "default",
+      "label": "Tư vấn"
+    },
+    {
+      "id": "intent--write",
+      "from": "intent",
+      "to": "write",
+      "variant": "default",
+      "label": "Studio"
+    },
+    {
+      "id": "advice--quote",
+      "from": "advice",
+      "to": "quote",
+      "variant": "default",
+      "label": "Khách chọn"
+    },
+    {
+      "id": "preview--quote",
+      "from": "preview",
+      "to": "quote",
+      "variant": "default",
+      "label": "Khách chọn"
+    },
+    {
+      "id": "llm--local_log",
+      "from": "llm",
+      "to": "local_log",
+      "variant": "dashed",
+      "label": "Metadata"
+    },
+    {
+      "id": "project--langfuse",
+      "from": "project",
+      "to": "langfuse",
+      "variant": "dashed",
+      "label": "Khi cấu hình"
+    },
+    {
+      "id": "preview--feedback",
+      "from": "preview",
+      "to": "feedback",
+      "variant": "dashed",
+      "label": "Khách phản hồi"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Cách đọc sơ đồ",
+      "items": [
+        "Mỗi dải là một phần của sản phẩm. Theo mũi tên để thấy dữ liệu và lựa chọn đi đâu.",
+        "Các ô phân rã API cho dễ hiểu; không phải mọi nhánh đều chạy trong một request.",
+        "Bấm Chạy chuyển động, dùng +/− và kéo xem. Chọn ô để mở source đã ghim commit."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "RAG và quyết định thương mại",
+      "items": [
+        "Kho chính: weighted RRF 0,65 semantic / 0,35 lexical, authority và diversify; zero-BM25 hiện vẫn có hạng.",
+        "Nguồn U: đúng customer, chunk 1.200 ký tự / bước 1.000, BM25 > 0; không thay catalog giá.",
+        "Mọi số trong bài thực hành là giả. Sơ đồ không phải benchmark hay xác nhận runtime."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "LangGraph có đúng hai node",
+      "items": [
+        "write_copy gồm kiểm claim, repair một lượt và audit; LocalAiError hoặc draft không đạt có template.",
+        "Exception khác có thể thành 503. Graph compile() hiện không có checkpointer/resume bền vững.",
+        "Node recommend_hosting chạy domain logic; model không được ghi đè giá, rank hoặc paid."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Langfuse hiện quan sát một phần",
+      "items": [
+        "Run/funnel/feedback có metadata khi cấu hình đủ. Content capture không được truyền trong các hàm này.",
+        "Run được capture sau workflow; latency_ms là giá trị đo trước đó, không phải span duration model.",
+        "Chưa instrument đầy đủ child generation/retrieval span ở lát cắt đang đọc. Không truy cập project Langfuse thật."
+      ]
+    }
+  ]
+}

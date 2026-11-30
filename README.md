@@ -11,6 +11,10 @@ full-stack hoàn chỉnh gồm website khách hàng, ứng dụng Android, web q
 backend giao dịch, hệ thống RAG, các workflow AI có kiểm soát, bộ dữ liệu thương
 mại có nguồn và quy trình kiểm thử/bàn giao có thể tái lập.
 
+## Học kiến trúc HOSTORA từ số 0
+
+[Trang hướng dẫn công khai](https://minhnhatdepzai.github.io/HOSTORA-AI/ai-guide/) gồm một sơ đồ tổng có chuyển động, 12 bài nền tảng, 8 luồng từng bước, lab RAG/LangGraph/Langfuse và 48 câu phỏng vấn Junior–Middle. Ví dụ là dữ liệu giả; phần giải thích đối chiếu source ghim commit và nêu rõ giới hạn bằng chứng. Xem [phạm vi và cách chạy offline](docs/ai-guide/README.md). Trang tĩnh này không thay backend/Ollama của sản phẩm.
+
 ## Mục lục
 
 - [Tổng quan và bài toán](#tổng-quan-dự-án)

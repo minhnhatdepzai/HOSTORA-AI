@@ -1,0 +1,16 @@
+{
+  "name": "HOSTORA AI Fieldnotes",
+  "version": "2026.11.30.1",
+  "sourceReviewedAt": "2026-11-30",
+  "sourceReviewedCommit": "248f847fbdb9c3f1a93ebaa4af88093b8724b663",
+  "features": [
+    "12-foundations",
+    "8-flows",
+    "48-stages",
+    "48-interview-questions",
+    "weighted-RRF-lab",
+    "Studio-graph-lab",
+    "Langfuse-metadata-lab",
+    "full-system-map"
+  ]
+}
