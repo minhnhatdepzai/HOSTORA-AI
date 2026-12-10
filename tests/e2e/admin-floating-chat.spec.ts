@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { PaymentStore } from "@/lib/payments/store";
 import { authenticateAdmin } from "./helpers/admin-session";
 
 const appUrl = process.env.HOSTORA_E2E_BASE_URL ?? "http://127.0.0.1:3000";
@@ -111,6 +112,86 @@ test("chat nhanh xem trước và thực hiện lệnh kho đã xác nhận", as
     }
   ).inventory.find((item) => item.planId === "hostinger-single")!.quantity;
   expect(after).toBe(before + 1);
+});
+
+test("chat nổi liệt kê sản phẩm, hết suất và yêu cầu mua còn chờ", async ({
+  page,
+}, testInfo) => {
+  const store = new PaymentStore(process.env.HOSTORA_PAYMENTS_DB_PATH);
+  const before = store.getPlanInventory("hostinger-single")!.quantity;
+  const sale = store.createSaleRequest({
+    productId: "hostinger-web-hosting",
+    provider: "Hostinger",
+    productName: "Web Hosting",
+    contact: "synthetic-detail@hostora.invalid",
+    profile: {
+      customerName: "Khách thử nghiệm",
+      phone: "",
+      companyName: "Cửa hàng mẫu",
+      businessType: "Bán lẻ",
+      currentWebsite: "",
+      mainOffer: "Hàng mẫu",
+      serviceArea: "Toàn quốc",
+      seoGoals: "",
+      websiteStatus: "idea",
+      websiteGoal: "Mở shop",
+      targetCustomers: "Người mua trực tuyến",
+      estimatedTraffic: "under_1k",
+      budgetRange: "under_500k",
+    },
+    consultationPreference: "ai",
+    consultationChannel: "email",
+    pricing: {
+      baseAmountVnd: 955_200,
+      monthlyVnd: 19_900,
+      billingMonths: 48,
+      verifiedAt: "2026-10-23",
+    },
+  });
+  store.setPlanInventory("hostinger-single", 0);
+  store.close();
+  try {
+    await page.goto(`${appUrl}/admin`);
+    await page
+      .getByRole("button", { name: /Mở chat nhanh với trợ lý vận hành/ })
+      .click();
+    const panel = page.getByRole("region", {
+      name: "Chat nhanh với trợ lý vận hành",
+    });
+    await panel
+      .getByRole("textbox", { name: "Tin nhắn cho trợ lý vận hành" })
+      .fill("Shop tôi đang có những sản phẩm gì?");
+    await panel
+      .getByRole("button", { name: "Gửi tin nhắn cho trợ lý" })
+      .click();
+    const log = panel.getByRole("log", { name: "Nội dung hội thoại" });
+    await expect(log).toContainText("Danh mục đang hiển thị cho khách:");
+    await expect(log).toContainText(
+      "Hostinger Web Hosting (hostinger-web-hosting)",
+    );
+    await expect(log).toContainText("Hết suất (1):");
+    await expect(log).toContainText(sale.id);
+    await expect(log).not.toContainText("synthetic-detail@hostora.invalid");
+    expect(
+      await log.evaluate(
+        (element) => element.scrollHeight > element.clientHeight,
+      ),
+    ).toBe(true);
+    await panel.screenshot({
+      path: `output/playwright/admin-floating-chat-detailed-answer-${testInfo.project.name}.png`,
+    });
+    await page.reload();
+    await page
+      .getByRole("button", { name: /Mở chat nhanh với trợ lý vận hành/ })
+      .click();
+    await expect(
+      page.getByRole("log", { name: "Nội dung hội thoại" }),
+    ).toContainText(sale.id);
+  } finally {
+    const cleanup = new PaymentStore(process.env.HOSTORA_PAYMENTS_DB_PATH);
+    cleanup.setPlanInventory("hostinger-single", before);
+    cleanup.close();
+  }
 });
 
 test("kéo nút chat bằng cảm ứng trên điện thoại", async ({

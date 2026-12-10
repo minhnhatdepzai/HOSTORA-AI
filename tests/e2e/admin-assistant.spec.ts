@@ -39,10 +39,12 @@ test("trợ lý nội bộ hiển thị số liệu và lệnh ở desktop/mobil
   expect(errors).toEqual([]);
 });
 
-test("admin hỏi số liệu thật qua Ollama local", async ({ page }, testInfo) => {
+test("admin hỏi doanh thu và nhận số liệu ghi nhận thật", async ({
+  page,
+}, testInfo) => {
   test.skip(
     testInfo.project.name !== "chromium-desktop",
-    "Chỉ cần một lần gọi mô hình thật",
+    "Chỉ cần một lần kiểm dữ liệu cách ly",
   );
   test.setTimeout(180_000);
   await page.goto(`${appUrl}/admin/assistant`);
@@ -65,12 +67,21 @@ test("admin hỏi số liệu thật qua Ollama local", async ({ page }, testInf
   });
 });
 
-test("câu hỏi thiếu sản phẩm vẫn nhận câu trả lời phân tích", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "chromium-desktop", "Một lần gọi Ollama thật là đủ");
+test("câu hỏi thiếu sản phẩm vẫn nhận câu trả lời phân tích", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "chromium-desktop",
+    "Một lần gọi Ollama thật là đủ",
+  );
   test.setTimeout(180_000);
   await page.goto(`${appUrl}/admin/assistant`);
-  await page.getByRole("button", { name: "Danh mục còn thiếu nhóm sản phẩm nào?" }).click();
-  await expect(page.getByText("Đang đọc dữ liệu và hỏi Ollama local…")).toBeHidden({ timeout: 150_000 });
+  await page
+    .getByRole("button", { name: "Danh mục còn thiếu nhóm sản phẩm nào?" })
+    .click();
+  await expect(
+    page.getByText("Đang đọc dữ liệu và hỏi Ollama local…"),
+  ).toBeHidden({ timeout: 150_000 });
   await expect(page.locator("p[role='alert']")).toHaveCount(0);
   const answer = page.locator("[aria-live='polite'] p").last();
   await expect(answer).toHaveText(/.+/);
@@ -101,7 +112,11 @@ test("admin thêm suất bằng lệnh tiếng Việt và xác nhận trên dữ
     fullPage: true,
   });
   await page.getByRole("button", { name: "Xác nhận cập nhật" }).click();
-  await expect(page.locator("strong").filter({ hasText: /Đã xong: Đã cập nhật Hostinger Premium/ })).toBeVisible();
+  await expect(
+    page
+      .locator("strong")
+      .filter({ hasText: /Đã xong: Đã cập nhật Hostinger Premium/ }),
+  ).toBeVisible();
   await expect(page.locator("p[role='alert']")).toHaveCount(0);
   await page.screenshot({
     path: "output/playwright/admin-assistant-action-desktop.png",
@@ -109,15 +124,23 @@ test("admin thêm suất bằng lệnh tiếng Việt và xác nhận trên dữ
   });
 });
 
-test("admin bật tự chạy và cập nhật kho ngay từ lệnh rõ ràng", async ({ page }) => {
+test("admin bật tự chạy và cập nhật kho ngay từ lệnh rõ ràng", async ({
+  page,
+}) => {
   test.setTimeout(180_000);
   await page.goto(`${appUrl}/admin/assistant`);
   const autoRun = page.getByRole("checkbox", { name: /Tự chạy lệnh tôi gửi/ });
   await autoRun.check();
   await expect(autoRun).toBeChecked();
-  await page.getByRole("textbox", { name: "Tin nhắn cho trợ lý" }).fill("Thêm 2 suất vào hostinger-single");
+  await page
+    .getByRole("textbox", { name: "Tin nhắn cho trợ lý" })
+    .fill("Thêm 2 suất vào hostinger-single");
   await page.getByRole("button", { name: "Gửi tin nhắn" }).click();
-  await expect(page.locator("strong").filter({ hasText: /Đã xong: Đã cập nhật Hostinger Đơn/ })).toBeVisible({ timeout: 150_000 });
+  await expect(
+    page
+      .locator("strong")
+      .filter({ hasText: /Đã xong: Đã cập nhật Hostinger Đơn/ }),
+  ).toBeVisible({ timeout: 150_000 });
   await expect(page.locator("p[role='alert']")).toHaveCount(0);
 });
 
@@ -138,8 +161,13 @@ test("admin hỏi giá gói và thấy giá ưu đãi, gia hạn cùng ngày xá
   await expect(page.getByText(/xác minh 2026-10-23/)).toBeVisible();
 });
 
-test("admin tự lên hóa đơn từ yêu cầu HSR bằng chatbot local", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "chromium-desktop", "Chỉ dùng dữ liệu thử cách ly một lần");
+test("admin tự lên hóa đơn từ yêu cầu HSR bằng chatbot local", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "chromium-desktop",
+    "Chỉ dùng dữ liệu thử cách ly một lần",
+  );
   test.setTimeout(180_000);
   const store = new PaymentStore(process.env.HOSTORA_PAYMENTS_DB_PATH);
   const sale = store.createSaleRequest({
@@ -148,48 +176,110 @@ test("admin tự lên hóa đơn từ yêu cầu HSR bằng chatbot local", asyn
     productName: "Premium",
     contact: "synthetic-assistant@hostora.invalid",
     profile: {
-      customerName: "Khách thử nghiệm", phone: "", companyName: "Cửa hàng thử nghiệm",
-      businessType: "Bán lẻ", currentWebsite: "", mainOffer: "Hàng mẫu", serviceArea: "Toàn quốc",
-      seoGoals: "", websiteStatus: "idea", websiteGoal: "Làm website",
-      targetCustomers: "Người mua trực tuyến", estimatedTraffic: "under_1k", budgetRange: "under_500k",
+      customerName: "Khách thử nghiệm",
+      phone: "",
+      companyName: "Cửa hàng thử nghiệm",
+      businessType: "Bán lẻ",
+      currentWebsite: "",
+      mainOffer: "Hàng mẫu",
+      serviceArea: "Toàn quốc",
+      seoGoals: "",
+      websiteStatus: "idea",
+      websiteGoal: "Làm website",
+      targetCustomers: "Người mua trực tuyến",
+      estimatedTraffic: "under_1k",
+      budgetRange: "under_500k",
     },
     consultationPreference: "ai",
     consultationChannel: "email",
-    pricing: { baseAmountVnd: 1_867_200, monthlyVnd: 38_900, billingMonths: 48, verifiedAt: "2026-10-23" },
+    pricing: {
+      baseAmountVnd: 1_867_200,
+      monthlyVnd: 38_900,
+      billingMonths: 48,
+      verifiedAt: "2026-10-23",
+    },
   });
   store.close();
 
   await page.goto(`${appUrl}/admin/assistant`);
   await page.getByRole("checkbox", { name: /Tự chạy lệnh tôi gửi/ }).check();
-  await page.getByRole("textbox", { name: "Tin nhắn cho trợ lý" }).fill(`Lập hóa đơn từ yêu cầu mua ${sale.id}`);
+  await page
+    .getByRole("textbox", { name: "Tin nhắn cho trợ lý" })
+    .fill(`Lập hóa đơn từ yêu cầu mua ${sale.id}`);
   await page.getByRole("button", { name: "Gửi tin nhắn" }).click();
-  await expect(page.getByText("Xem trước thao tác")).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByText("Xem trước thao tác")).toBeVisible({
+    timeout: 150_000,
+  });
   await expect(page.getByText(new RegExp(sale.id)).last()).toBeVisible();
-  await expect(page.locator("strong").filter({ hasText: new RegExp(`Đã xong: Đã tạo hóa đơn HST-.* từ ${sale.id}`) })).toBeVisible();
+  await expect(
+    page
+      .locator("strong")
+      .filter({
+        hasText: new RegExp(`Đã xong: Đã tạo hóa đơn HST-.* từ ${sale.id}`),
+      }),
+  ).toBeVisible();
   await expect(page.locator("p[role='alert']")).toHaveCount(0);
 });
 
-test("admin tự chạy ba tác vụ trong một câu lệnh", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "chromium-desktop", "Một lần gọi model thật trên dữ liệu cách ly");
+test("admin tự chạy ba tác vụ trong một câu lệnh", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "chromium-desktop",
+    "Một lần gọi model thật trên dữ liệu cách ly",
+  );
   test.setTimeout(180_000);
   const id = `hostora-batch-${Date.now().toString(36)}`;
   const catalog = new CatalogStore(process.env.HOSTORA_CATALOG_DB_PATH);
   catalog.createProduct({
-    id, provider: "HOSTORA", name: "Dịch vụ thử nghiệm đa tác vụ", category: "monitoring",
-    priceFromVnd: null, billingUnit: "contact", summary: "Dịch vụ dùng để kiểm tra nhiều lệnh trong một lần xác nhận.",
-    bestFor: ["cửa hàng thử nghiệm"], sourceUrl: "https://hostora.example/services/batch-test",
-    verifiedAt: "2026-12-10", status: "draft",
+    id,
+    provider: "HOSTORA",
+    name: "Dịch vụ thử nghiệm đa tác vụ",
+    category: "monitoring",
+    priceFromVnd: null,
+    billingUnit: "contact",
+    summary: "Dịch vụ dùng để kiểm tra nhiều lệnh trong một lần xác nhận.",
+    bestFor: ["cửa hàng thử nghiệm"],
+    sourceUrl: "https://hostora.example/services/batch-test",
+    verifiedAt: "2026-12-10",
+    status: "draft",
   });
   catalog.close();
   await page.goto(`${appUrl}/admin/assistant`);
   await page.getByRole("checkbox", { name: /Tự chạy lệnh tôi gửi/ }).check();
-  await page.getByRole("textbox", { name: "Tin nhắn cho trợ lý" }).fill(`Thêm 2 suất vào hostinger-single; thêm 3 suất vào hostinger-premium; xuất bản ${id}`);
+  await page
+    .getByRole("textbox", { name: "Tin nhắn cho trợ lý" })
+    .fill(
+      `Thêm 2 suất vào hostinger-single; thêm 3 suất vào hostinger-premium; xuất bản ${id}`,
+    );
   await page.getByRole("button", { name: "Gửi tin nhắn" }).click();
-  await expect(page.getByText("Xem trước thao tác (3)")).toBeVisible({ timeout: 150_000 });
-  await page.screenshot({ path: "output/playwright/admin-assistant-batch-preview-desktop.png", fullPage: true });
-  await expect(page.locator("strong").filter({ hasText: /Đã xong: Đã xuất bản HOSTORA Dịch vụ thử nghiệm đa tác vụ/ })).toBeVisible();
-  await expect(page.locator("strong").filter({ hasText: /Đã xong: Đã cập nhật Hostinger Đơn/ })).toBeVisible();
-  await expect(page.locator("strong").filter({ hasText: /Đã xong: Đã cập nhật Hostinger Premium/ })).toBeVisible();
+  await expect(page.getByText("Xem trước thao tác (3)")).toBeVisible({
+    timeout: 150_000,
+  });
+  await page.screenshot({
+    path: "output/playwright/admin-assistant-batch-preview-desktop.png",
+    fullPage: true,
+  });
+  await expect(
+    page
+      .locator("strong")
+      .filter({
+        hasText: /Đã xong: Đã xuất bản HOSTORA Dịch vụ thử nghiệm đa tác vụ/,
+      }),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator("strong")
+      .filter({ hasText: /Đã xong: Đã cập nhật Hostinger Đơn/ }),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator("strong")
+      .filter({ hasText: /Đã xong: Đã cập nhật Hostinger Premium/ }),
+  ).toBeVisible();
   await expect(page.locator("p[role='alert']")).toHaveCount(0);
-  await page.screenshot({ path: "output/playwright/admin-assistant-batch-done-desktop.png", fullPage: true });
+  await page.screenshot({
+    path: "output/playwright/admin-assistant-batch-done-desktop.png",
+    fullPage: true,
+  });
 });

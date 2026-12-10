@@ -83,7 +83,7 @@ export function AdminAssistant() {
             .slice(-20)
             .map((item) => ({
               role: item.role,
-              content: item.content.slice(0, 2000),
+              content: item.content.slice(0, item.role === "assistant" ? 10_000 : 1000),
             }));
       } catch {
         /* corrupted local history is ignored */

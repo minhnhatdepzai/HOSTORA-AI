@@ -104,6 +104,52 @@ describe("trợ lý quản trị local", () => {
     expect(mock).not.toHaveBeenCalled();
   });
 
+  it("liệt kê danh mục thật, gói hết suất và yêu cầu mua chưa xử lý mà không lộ liên hệ", async () => {
+    const model = vi.fn();
+    vi.stubGlobal("fetch", model);
+    const store = getPaymentStore();
+    const previous = store.getPlanInventory("hostinger-single")!.quantity;
+    const sale = store.createSaleRequest({
+      productId: "hostinger-web-hosting", provider: "Hostinger", productName: "Web Hosting",
+      contact: "synthetic-pending@hostora.invalid",
+      profile: { customerName: "Khách bí mật", phone: "", companyName: "Cửa hàng mẫu", businessType: "Bán lẻ", currentWebsite: "", mainOffer: "Hàng mẫu", serviceArea: "Toàn quốc", seoGoals: "", websiteStatus: "idea", websiteGoal: "Mở shop", targetCustomers: "Người mua trực tuyến", estimatedTraffic: "under_1k", budgetRange: "under_500k" },
+      consultationPreference: "ai", consultationChannel: "email",
+      pricing: { baseAmountVnd: 955_200, monthlyVnd: 19_900, billingMonths: 48, verifiedAt: "2026-10-23" },
+    });
+    try {
+      store.setPlanInventory("hostinger-single", 0);
+      const response = await askAssistant(request("/api/admin/assistant", {
+        messages: [{ role: "user", content: "Shop tôi đang có những sản phẩm gì? Có gói nào hết và khách nào đang mua mà admin chưa xử lý?" }],
+      }));
+      expect(response.status).toBe(200);
+      const body = await response.json() as { answer: string; action: unknown };
+      expect(body.answer).toContain("Danh mục đang hiển thị cho khách:");
+      expect(body.answer).toContain("Hostinger Web Hosting (hostinger-web-hosting)");
+      for (const product of getCatalogStore().listPublishedProducts())
+        expect(body.answer).toContain(`(${product.id})`);
+      expect(body.answer).toContain("Hết suất (1):");
+      expect(body.answer).toContain("hostinger-single");
+      expect(body.answer).toContain(sale.id);
+      expect(body.answer).toContain("chưa được lập hóa đơn hoặc đóng trong hệ thống");
+      expect(body.answer).not.toContain(sale.contact);
+      expect(body.answer).not.toContain(sale.profile.customerName);
+      expect(body.action).toBeNull();
+      const catalogOnly = await askAssistant(request("/api/admin/assistant", {
+        messages: [{ role: "user", content: "Shop tôi có sản phẩm gì?" }],
+      }));
+      expect((await catalogOnly.json() as { answer: string }).answer).toContain("Hostinger Web Hosting (hostinger-web-hosting)");
+      const unhandled = await askAssistant(request("/api/admin/assistant", {
+        messages: [{ role: "user", content: "Khách đang mua gói nào mà chưa ai trong admin tương tác?" }],
+      }));
+      const unhandledAnswer = (await unhandled.json() as { answer: string }).answer;
+      expect(unhandledAnswer).toContain(sale.id);
+      expect(unhandledAnswer).toContain("Trạng thái không cho biết nhân viên đã liên hệ khách");
+      expect(model).not.toHaveBeenCalled();
+    } finally {
+      store.setPlanInventory("hostinger-single", previous);
+    }
+  });
+
   it("ẩn liên hệ trước khi hỏi Ollama và chỉ thay kho sau xác nhận, không chạy lại", async () => {
     const mock = ollamaAnswer({
       kind: "inventory_add",
@@ -282,9 +328,7 @@ describe("trợ lý quản trị local", () => {
   it("giữ câu trả lời phân tích khi câu hỏi có từ giống lệnh thao tác", async () => {
     ollamaAnswer({ answer: "Đây là câu trả lời phân tích từ dữ liệu shop.", actions: [] });
     for (const content of [
-      "Cần thêm sản phẩm gì cho shop?",
-      "Doanh thu tăng hay giảm trong 30 ngày?",
-      "Yêu cầu mua nào đang chờ lên đơn?",
+      "Nên phân tích hành trình khách ra sao?",
     ]) {
       const response = await askAssistant(request("/api/admin/assistant", {
         messages: [{ role: "user", content }],
@@ -292,6 +336,18 @@ describe("trợ lý quản trị local", () => {
       expect(response.status).toBe(200);
       expect((await response.json() as { answer: string }).answer).toBe("Đây là câu trả lời phân tích từ dữ liệu shop.");
     }
+    const revenue = await askAssistant(request("/api/admin/assistant", {
+      messages: [{ role: "user", content: "Doanh thu tăng hay giảm trong 30 ngày?" }],
+    }));
+    expect((await revenue.json() as { answer: string }).answer).toContain("Doanh thu đã ghi nhận trong 30 ngày gần nhất");
+    const missing = await askAssistant(request("/api/admin/assistant", {
+      messages: [{ role: "user", content: "Cần thêm sản phẩm gì cho shop?" }],
+    }));
+    expect((await missing.json() as { answer: string }).answer).toMatch(/Nhóm danh mục chưa có|đã phủ đủ/);
+    const pending = await askAssistant(request("/api/admin/assistant", {
+      messages: [{ role: "user", content: "Yêu cầu mua nào đang chờ lên đơn?" }],
+    }));
+    expect((await pending.json() as { answer: string }).answer).toContain("Yêu cầu mua còn trạng thái “mới”");
   });
 
   it("vừa trả giá có nguồn vừa chuẩn bị cập nhật kho trong một tin", async () => {

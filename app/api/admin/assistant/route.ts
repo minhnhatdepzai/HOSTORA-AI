@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { hostingCatalog } from "@/data/hosting-catalog";
 import adminAssistantPrompt from "@/data/admin-assistant-prompt.json";
+import { directShopAnswer } from "@/lib/admin/assistant-answers";
 import {
   adminAssistantFacts,
   proposedCancellationAction,
@@ -58,7 +59,7 @@ const plannedActionSchema = z.object({
 
 const planSchema = z
   .object({
-    answer: z.string().trim().min(1).max(1800),
+    answer: z.string().trim().min(1).max(3200),
     actions: z.array(plannedActionSchema).max(5),
   })
   .strict();
@@ -224,6 +225,16 @@ export async function POST(request: Request) {
     return noStoreJson({
       answer: priceAnswer,
       facts,
+      action: null,
+      actionToken: null,
+    });
+  const shopAnswer = directShopAnswer(latest, facts);
+  if (shopAnswer && !hasCommand)
+    return noStoreJson({
+      answer: shopAnswer,
+      facts,
+      prepared: [],
+      autoEligible: false,
       action: null,
       actionToken: null,
     });
