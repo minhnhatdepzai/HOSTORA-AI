@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { adminSessionFromRequest, sameOrigin } from "@/lib/payments/admin-auth";
+import { adminIdentityFromRequest, adminSessionFromRequest, sameOrigin } from "@/lib/payments/admin-auth";
+import { asAdminActor } from "@/lib/admin/activity";
 import {
   notifyInvoiceStatusChanged,
   scheduleOrderEmail,
@@ -26,11 +27,11 @@ export async function POST(
         note: z.string().trim().min(8).max(500),
       }),
     );
-    const invoice = getPaymentStore().resolveCancel(
+    const invoice = asAdminActor(adminIdentityFromRequest(request)!, () => getPaymentStore().resolveCancel(
       id,
       input.action,
       input.note,
-    );
+    ));
     scheduleOrderEmail(() => notifyInvoiceStatusChanged(invoice));
     return noStoreJson({ invoice });
   } catch (error) {

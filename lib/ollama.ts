@@ -3,6 +3,7 @@ import { z } from "zod";
 export const OLLAMA_BASE_URL =
   process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434";
 export const CHAT_MODEL = process.env.OLLAMA_CHAT_MODEL ?? "qwen3.5:9b-q8_0";
+export const ADMIN_ASSISTANT_MODEL = process.env.OLLAMA_ADMIN_ASSISTANT_MODEL ?? CHAT_MODEL;
 // Only the in-app RAG chatbot uses this model; structured AI stays on CHAT_MODEL.
 export const CHATBOT_MODEL = process.env.OLLAMA_CHATBOT_MODEL ?? CHAT_MODEL;
 export const STUDIO_MODEL = process.env.OLLAMA_STUDIO_MODEL ?? CHAT_MODEL;

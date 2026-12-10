@@ -76,7 +76,7 @@ async function isolatedWeb(action) {
       await new Promise(resolve => setTimeout(resolve, 200));
     }
     if (!ready) throw new Error('Isolated production server did not become ready.');
-    if (action === 'e2e') await run(pnpm, ['exec', 'playwright', 'test', '--workers=1'], { env });
+    if (action === 'e2e') await run(pnpm, ['exec', 'playwright', 'test', '--workers=1', ...process.argv.slice(3)], { env });
     else await run(process.execPath, ['scripts/audit-ui.mjs'], { env });
   } finally {
     stop(); process.removeListener('SIGINT', stop); process.removeListener('SIGTERM', stop);

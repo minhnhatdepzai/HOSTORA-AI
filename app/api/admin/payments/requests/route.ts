@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { adminSessionFromRequest, sameOrigin } from "@/lib/payments/admin-auth";
+import { adminIdentityFromRequest, adminSessionFromRequest, sameOrigin } from "@/lib/payments/admin-auth";
+import { asAdminActor } from "@/lib/admin/activity";
 import { jsonError, noStoreJson, parseSmallJson } from "@/lib/payments/route-utils";
 import { getPaymentStore } from "@/lib/payments/store";
 import { notifyInvoiceCreated, scheduleOrderEmail } from "@/lib/payments/email";
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
       }).strict()).max(8).default([]),
       repeatPurchase: z.boolean().optional(),
     }).strict());
-    const invoice = getPaymentStore().createInvoiceForSaleRequest(input.requestId, input);
+    const invoice = asAdminActor(adminIdentityFromRequest(request)!, () => getPaymentStore().createInvoiceForSaleRequest(input.requestId, input));
     scheduleOrderEmail(() => notifyInvoiceCreated(invoice));
     return noStoreJson(invoice, 201);
   } catch (error) {

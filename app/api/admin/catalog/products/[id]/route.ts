@@ -4,9 +4,10 @@ import {
   productPatchSchema,
 } from "@/lib/admin/catalog-store";
 import {
-  adminSessionFromRequest,
+  adminIdentityFromRequest,
   sameOrigin,
 } from "@/lib/payments/admin-auth";
+import { asAdminActor } from "@/lib/admin/activity";
 import {
   jsonError,
   noStoreJson,
@@ -21,13 +22,14 @@ export async function PATCH(request: Request, context: ProductContext) {
   if (!sameOrigin(request)) {
     return jsonError("Nguồn yêu cầu không hợp lệ.", 403);
   }
-  if (!adminSessionFromRequest(request)) {
+  const actor = adminIdentityFromRequest(request);
+  if (!actor) {
     return jsonError("Cần đăng nhập quản trị.", 401);
   }
   try {
     const { id } = await context.params;
     const input = await parseSmallJson(request, productPatchSchema, 12_000);
-    return noStoreJson(getCatalogStore().updateProduct(id, input));
+    return noStoreJson(asAdminActor(actor, () => getCatalogStore().updateProduct(id, input)));
   } catch (error) {
     if (error instanceof ZodError) {
       return jsonError("Thông tin dịch vụ chưa hợp lệ.", 400);
@@ -42,12 +44,13 @@ export async function DELETE(request: Request, context: ProductContext) {
   if (!sameOrigin(request)) {
     return jsonError("Nguồn yêu cầu không hợp lệ.", 403);
   }
-  if (!adminSessionFromRequest(request)) {
+  const actor = adminIdentityFromRequest(request);
+  if (!actor) {
     return jsonError("Cần đăng nhập quản trị.", 401);
   }
   try {
     const { id } = await context.params;
-    return noStoreJson(getCatalogStore().archiveProduct(id));
+    return noStoreJson(asAdminActor(actor, () => getCatalogStore().archiveProduct(id)));
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Không thể lưu trữ dịch vụ.";

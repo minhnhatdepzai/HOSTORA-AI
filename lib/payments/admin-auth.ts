@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { getAdminStaffStore, type AdminStaff } from "@/lib/admin/staff-store";
 
 export const ADMIN_COOKIE = "hostora_admin_session";
 const SESSION_MS = 8 * 60 * 60 * 1000;
@@ -17,6 +18,7 @@ export function safeAdminNextPath(value: string | null | undefined) {
 }
 
 export type AdminConfig = { password: string; secret: string };
+export type AdminIdentity = { id: string; username: string; displayName: string; role: "owner" | "operator" };
 
 export function adminConfigFromEnv(): AdminConfig {
   const smtpDerivedSecret = process.env.HOSTORA_SMTP_PASSWORD
@@ -58,22 +60,46 @@ export function issueAdminEmailSession(config: AdminConfig, now = Date.now()): s
   return `${payload}.${signature(payload, config.secret)}`;
 }
 
-export function verifyAdminSession(token: string, config: AdminConfig, now = Date.now()): boolean {
-  if (!validSessionSecret(config) || !token || token.length > 512) return false;
+export function issueAdminStaffSession(staff: AdminStaff, config: AdminConfig, now = Date.now()): string | null {
+  if (!validSessionSecret(config) || !staff.active) return null;
+  const payload = Buffer.from(JSON.stringify({
+    exp: now + SESSION_MS, nonce: randomBytes(16).toString("hex"),
+    staffId: staff.id, version: staff.sessionVersion,
+  })).toString("base64url");
+  return `${payload}.${signature(payload, config.secret)}`;
+}
+
+function sessionIdentity(token: string, config: AdminConfig, now = Date.now()): AdminIdentity | null {
+  if (!validSessionSecret(config) || !token || token.length > 512) return null;
   const [payload, mac, extra] = token.split(".");
-  if (!payload || !mac || extra || !equal(mac, signature(payload, config.secret))) return false;
+  if (!payload || !mac || extra || !equal(mac, signature(payload, config.secret))) return null;
   try {
-    const value = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { exp?: unknown; nonce?: unknown };
-    return typeof value.exp === "number" && value.exp > now && value.exp <= now + SESSION_MS && typeof value.nonce === "string";
+    const value = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
+      exp?: unknown; nonce?: unknown; staffId?: unknown; version?: unknown;
+    };
+    if (typeof value.exp !== "number" || value.exp <= now || value.exp > now + SESSION_MS || typeof value.nonce !== "string") return null;
+    if (value.staffId === undefined) return { id: "owner", username: "owner", displayName: "Chủ cửa hàng", role: "owner" };
+    if (typeof value.staffId !== "string" || typeof value.version !== "number") return null;
+    const staff = getAdminStaffStore().get(value.staffId);
+    if (!staff?.active || staff.sessionVersion !== value.version) return null;
+    return { id: staff.id, username: staff.username, displayName: staff.displayName, role: staff.role };
   } catch {
-    return false;
+    return null;
   }
 }
 
-export function adminSessionFromRequest(request: Request): boolean {
+export function verifyAdminSession(token: string, config: AdminConfig, now = Date.now()): boolean {
+  return sessionIdentity(token, config, now) !== null;
+}
+
+export function adminIdentityFromRequest(request: Request): AdminIdentity | null {
   const cookie = request.headers.get("cookie")?.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${ADMIN_COOKIE}=`));
   const token = cookie?.slice(ADMIN_COOKIE.length + 1) ?? "";
-  return verifyAdminSession(token, adminConfigFromEnv());
+  return sessionIdentity(token, adminConfigFromEnv());
+}
+
+export function adminSessionFromRequest(request: Request): boolean {
+  return adminIdentityFromRequest(request) !== null;
 }
 
 export function sameOrigin(request: Request): boolean {

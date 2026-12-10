@@ -32,7 +32,7 @@ test("five required features complete one business flow", async ({ page, context
   await page.getByRole("button", { name: "Lưu yêu cầu tư vấn" }).click();
   await page.goto("/dashboard");
   const leadSection = page.locator("#khach-hang");
-  await expect(leadSection.getByText("Khách thử nghiệm")).toBeVisible();
+  await expect(leadSection.getByText("Khách thử nghiệm").first()).toBeVisible();
   await expect(
     leadSection.getByText("Gói quan tâm", { exact: true }),
   ).toBeVisible();

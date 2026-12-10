@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { adminSessionFromRequest, sameOrigin } from "@/lib/payments/admin-auth";
+import { adminIdentityFromRequest, adminSessionFromRequest, sameOrigin } from "@/lib/payments/admin-auth";
+import { asAdminActor } from "@/lib/admin/activity";
 import { getCustomerStore } from "@/lib/customer/store";
 import { parseRequestJson } from "@/lib/api-validation";
 
@@ -24,7 +25,7 @@ export async function PATCH(request: Request) {
     z.object({ id: z.string().min(4).max(40), status: z.enum(["new", "in_progress", "resolved"]) }).strict(),
   );
   if (parsed.response) return parsed.response;
-  const supportCase = getCustomerStore().updateSupportCaseStatus(parsed.data.id, parsed.data.status);
+  const supportCase = asAdminActor(adminIdentityFromRequest(request)!, () => getCustomerStore().updateSupportCaseStatus(parsed.data.id, parsed.data.status));
   if (!supportCase)
     return Response.json({ error: "Không tìm thấy yêu cầu hỗ trợ." }, { status: 404 });
   return Response.json({ supportCase }, { headers: { "cache-control": "no-store" } });

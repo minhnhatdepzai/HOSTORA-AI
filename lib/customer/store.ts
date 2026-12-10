@@ -2,6 +2,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { ensureAdminOperations, getAdminOperation, markAdminOperationReverted, nextActivityTimestamp, recordAdminOperation } from "@/lib/admin/activity";
+import type { AdminIdentity } from "@/lib/payments/admin-auth";
 import type {
   CustomerAccount,
   AdminAiConversation,
@@ -166,6 +168,7 @@ export class CustomerStore {
         updated_at TEXT NOT NULL
       );
     `);
+    ensureAdminOperations(this.db);
   }
 
   close() {
@@ -734,6 +737,8 @@ export class CustomerStore {
   replyToAiConversation(conversationId: string, content: string) {
     const conversation = this.getAiConversation(conversationId);
     if (!conversation) return null;
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
     const messageId = this.appendAiConversationMessage({
       conversationId,
       role: "admin",
@@ -752,6 +757,9 @@ export class CustomerStore {
         "UPDATE ai_conversations SET status = 'answered', updated_at = ? WHERE id = ?",
       )
       .run(new Date().toISOString(), conversationId);
+    recordAdminOperation(this.db, { kind: "ai_reply", targetId: conversationId, summary: `Trả lời cuộc trò chuyện ${conversationId}`, reversible: false, reason: "Tin nhắn đã hiển thị cho khách; không thể thu hồi bằng hoàn tác." });
+    this.db.exec("COMMIT");
+    } catch (error) { this.db.exec("ROLLBACK"); throw error; }
     return (
       this.listAllAiConversations().find(
         (item) => item.id === conversationId,
@@ -1342,12 +1350,37 @@ export class CustomerStore {
     id: string,
     status: CustomerSupportCase["status"],
   ): AdminCustomerSupportCase | null {
-    this.db
-      .prepare(
-        "UPDATE customer_support_cases SET status = ?, updated_at = ? WHERE id = ?",
-      )
-      .run(status, new Date().toISOString(), id);
-    return this.listAllSupportCases().find((item) => item.id === id) ?? null;
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const before = this.db.prepare("SELECT status, updated_at FROM customer_support_cases WHERE id = ?").get(id) as { status: string; updated_at: string } | undefined;
+      if (!before) { this.db.exec("COMMIT"); return null; }
+      const now = nextActivityTimestamp(before.updated_at);
+      this.db.prepare("UPDATE customer_support_cases SET status = ?, updated_at = ? WHERE id = ?").run(status, now, id);
+      recordAdminOperation(this.db, { kind: "support_status", targetId: id, summary: `Đổi trạng thái hỗ trợ ${id}: ${before.status} → ${status}`, before, after: { status, updated_at: now }, reversible: true });
+      this.db.exec("COMMIT");
+      return this.listAllSupportCases().find((item) => item.id === id) ?? null;
+    } catch (error) { this.db.exec("ROLLBACK"); throw error; }
+  }
+
+  revertSupportStatus(id: string, actor: AdminIdentity) {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const operation = getAdminOperation(this.db, id);
+      if (!operation || operation.kind !== "support_status" || operation.reverted_at)
+        throw new Error("Thao tác không thể hoàn tác.");
+      if (actor.role !== "owner" && operation.actor_id !== actor.id)
+        throw new Error("Bạn chỉ có thể hoàn tác thao tác của mình.");
+      const before = operation.before_json ? JSON.parse(operation.before_json) as { status: string } : null;
+      const after = operation.after_json ? JSON.parse(operation.after_json) as { status: string; updated_at: string } : null;
+      const current = this.db.prepare("SELECT status, updated_at FROM customer_support_cases WHERE id = ?").get(operation.target_id) as { status: string; updated_at: string } | undefined;
+      if (!before || !after || !current || current.status !== after.status || current.updated_at !== after.updated_at)
+        throw new Error("Yêu cầu hỗ trợ đã thay đổi sau thao tác này.");
+      this.db.prepare("UPDATE customer_support_cases SET status = ?, updated_at = ? WHERE id = ?")
+        .run(before.status, nextActivityTimestamp(current.updated_at), operation.target_id);
+      markAdminOperationReverted(this.db, id, actor);
+      this.db.exec("COMMIT");
+      return this.listAllSupportCases().find((item) => item.id === operation.target_id) ?? null;
+    } catch (error) { this.db.exec("ROLLBACK"); throw error; }
   }
 }
 

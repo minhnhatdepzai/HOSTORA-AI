@@ -40,6 +40,45 @@ chính và tài liệu fine-tuning trước khi thay model đang phục vụ. Kh
 `evaluate_chatbot.mjs`, endpoint app phải mở ở `127.0.0.1:3000`. Không lấy
 HTTP 200, loss train hoặc citation ID hợp lệ làm bằng chứng câu trả lời đúng.
 
+## Trợ lý vận hành admin
+
+`/admin/assistant` dùng prompt riêng trong `data/admin-assistant-prompt.json`,
+Ollama loopback và dữ liệu quản trị đã ẩn liên hệ. Bộ train tổng hợp chỉ dạy
+phân tích dữ kiện, hiểu lệnh có mã rõ ràng và trả JSON thao tác; không chứa
+thông tin khách, giá đang bán hoặc quyết định thanh toán. API vẫn kiểm tra loại
+lệnh, số lượng, mã và trạng thái cơ sở dữ liệu trước mọi thay đổi.
+
+Vòng v1 có 140 ca train và 29 ca holdout: model 9B đang dùng đúng 25/29 thao
+tác, model 4B LoRA chỉ đúng 19/29 nên không được chuyển sang runtime. Vòng v2
+có 302 ca train, tăng ca phủ định, thiếu thông tin và nhiều việc trong một tin;
+29 ca holdout được giữ nguyên byte. V2 đạt 23/29, vẫn dưới 9B (25/29), nên
+`promotion.json` giữ `candidate` và `automatic_promotion: false`. Trên 14 ca
+challenge mới, cả 9B và v2 đều đúng 11/14 thao tác; lỗi không trùng nhau. Các
+điểm này đo trên dữ liệu tổng hợp, chưa đo chất lượng vận hành với khách thật.
+Lệnh kho đơn có cú pháp và mã gói rõ ràng đi qua bộ phân tích tất định trong API
+để giảm phụ thuộc vào việc model có lập action hay không; lệnh ghép vẫn cần
+model và chỉ tự chạy khi mọi bước được đối chiếu với câu admin gửi.
+
+Cả hai vòng lưu adapter, hash, GGUF, đánh
+giá và `promotion.json` trong `training/output-admin-assistant-v*/` và
+`training/runs/admin-assistant-v*/` (bị Git ignore).
+
+```bash
+training/.venv/bin/python training/build_admin_assistant_dataset_v2.py
+training/.venv/bin/python training/evaluate_admin_assistant.py \
+  --model qwen3.5:9b-q8_0 \
+  --dataset training/data/admin_assistant_v2_holdout.jsonl \
+  --output training/runs/admin-assistant-v2/baseline-9b.json
+training/.venv/bin/python training/run_admin_assistant_finetune.py --variant v2
+```
+
+Pipeline tự giải phóng model Ollama khỏi GPU trước khi train, rồi xuất Q8,
+import và chấm candidate trên cùng holdout. `promotion.json` không tự đổi model
+đang phục vụ. Chỉ chọn `OLLAMA_ADMIN_ASSISTANT_MODEL` sau khi đối chiếu lỗi,
+kiểm trên route admin có xác thực và thử thao tác bằng dữ liệu cách ly. Chế độ
+“Tự chạy lệnh tôi gửi” trong UI mặc định tắt và chỉ thực thi lệnh rõ ràng từ
+tin nhắn admin cuối cùng; email có thể được tạo khi lập hóa đơn hoặc xử lý hủy.
+
 ## Gói bàn giao fine-tuning
 
 Source Git chứa script, config, dataset train/holdout, test và manifest. Adapter

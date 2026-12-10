@@ -2,6 +2,8 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { currentAdminActor, ensureAdminOperations, getAdminOperation, listAdminOperations, markAdminOperationReverted, nextActivityTimestamp, recordAdminOperation } from "@/lib/admin/activity";
+import type { AdminIdentity } from "@/lib/payments/admin-auth";
 import { hostingCatalog } from "@/data/hosting-catalog";
 import { productCatalog } from "@/data/product-catalog";
 import { priceSnapshotForProductId, type CatalogPriceSnapshot } from "@/lib/pricing";
@@ -291,7 +293,16 @@ export class PaymentStore {
         UNIQUE(invoice_id, movement_type)
       );
       CREATE INDEX IF NOT EXISTS inventory_movements_plan_created ON inventory_movements(plan_id, created_at DESC);
+      CREATE TABLE IF NOT EXISTS admin_assistant_actions (
+        id TEXT PRIMARY KEY,
+        action_type TEXT NOT NULL,
+        target_id TEXT NOT NULL,
+        before_quantity INTEGER,
+        after_quantity INTEGER,
+        created_at TEXT NOT NULL
+      );
     `);
+    ensureAdminOperations(this.db);
     const columns = this.db.prepare("PRAGMA table_info(invoices)").all() as { name: string }[];
     if (!columns.some((column) => column.name === "product_id")) this.db.exec("ALTER TABLE invoices ADD COLUMN product_id TEXT");
     if (!columns.some((column) => column.name === "customer_email")) this.db.exec("ALTER TABLE invoices ADD COLUMN customer_email TEXT");
@@ -387,15 +398,25 @@ export class PaymentStore {
     return this.listPlanInventory().find((item) => item.planId === planId) ?? null;
   }
 
-  setPlanInventory(planId: string, quantity: number, lowStockThreshold?: number): PlanInventory {
+  setPlanInventory(planId: string, quantity: number, lowStockThreshold?: number, recordActivity = true): PlanInventory {
     if (!hostingCatalog.some((plan) => plan.id === planId)) throw new Error("Không tìm thấy gói lưu trữ.");
     if (!Number.isSafeInteger(quantity) || quantity < 0 || quantity > 100_000) throw new Error("Số lượng phải từ 0 đến 100.000.");
     const threshold = lowStockThreshold ?? this.getPlanInventory(planId)?.lowStockThreshold ?? 3;
     if (!Number.isSafeInteger(threshold) || threshold < 0 || threshold > 10_000) throw new Error("Ngưỡng sắp hết không hợp lệ.");
-    this.db.prepare(`INSERT INTO plan_inventory (plan_id, quantity, low_stock_threshold, updated_at)
+    const write = () => {
+      const before = this.getPlanInventory(planId);
+      this.db.prepare(`INSERT INTO plan_inventory (plan_id, quantity, low_stock_threshold, updated_at)
       VALUES (?, ?, ?, ?) ON CONFLICT(plan_id) DO UPDATE SET quantity=excluded.quantity, low_stock_threshold=excluded.low_stock_threshold, updated_at=excluded.updated_at`)
-      .run(planId, quantity, threshold, new Date().toISOString());
-    return this.getPlanInventory(planId)!;
+      .run(planId, quantity, threshold, nextActivityTimestamp(before?.updatedAt));
+      const after = this.getPlanInventory(planId)!;
+      if (recordActivity) recordAdminOperation(this.db, {
+        kind: "inventory_update", targetId: planId,
+        summary: `Cập nhật kho ${after.provider} ${after.planName}: ${before?.quantity ?? 0} → ${after.quantity} suất`,
+        before, after, reversible: true,
+      });
+      return after;
+    };
+    return recordActivity && currentAdminActor() ? this.transaction(write) : write();
   }
 
   adjustPlanInventory(planId: string, delta: number): PlanInventory {
@@ -403,6 +424,62 @@ export class PaymentStore {
     const current = this.getPlanInventory(planId);
     if (!current) throw new Error("Không tìm thấy gói lưu trữ.");
     return this.setPlanInventory(planId, Math.max(0, current.quantity + delta), current.lowStockThreshold);
+  }
+
+  applyAssistantInventoryAction(input: {
+    id: string;
+    planId: string;
+    mode: "adjust" | "set";
+    amount: number;
+    expectedQuantity: number;
+  }): PlanInventory {
+    if (!/^[a-f0-9-]{36}$/.test(input.id)) throw new Error("Mã thao tác không hợp lệ.");
+    return this.transaction(() => {
+      const current = this.getPlanInventory(input.planId);
+      if (!current) throw new Error("Không tìm thấy gói lưu trữ.");
+      if (current.quantity !== input.expectedQuantity)
+        throw new Error("Số lượng đã thay đổi. Hãy hỏi lại trợ lý trước khi thực hiện.");
+      if (this.db.prepare("SELECT 1 FROM admin_assistant_actions WHERE id = ?").get(input.id))
+        throw new Error("Thao tác này đã được thực hiện.");
+      if (!Number.isSafeInteger(input.amount) || input.amount < 0 || input.amount > 10_000)
+        throw new Error("Số lượng chưa hợp lệ.");
+      const next = input.mode === "set" ? input.amount : current.quantity + input.amount;
+      if (next > 100_000) throw new Error("Số lượng vượt giới hạn cho phép.");
+      const inventory = this.setPlanInventory(input.planId, next, current.lowStockThreshold, false);
+      this.db.prepare("INSERT INTO admin_assistant_actions (id, action_type, target_id, before_quantity, after_quantity, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+        .run(input.id, input.mode === "set" ? "inventory_set" : "inventory_add", input.planId, current.quantity, inventory.quantity, new Date().toISOString());
+      recordAdminOperation(this.db, {
+        kind: "inventory_update", targetId: input.planId,
+        summary: `Trợ lý cập nhật kho ${inventory.provider} ${inventory.planName}: ${current.quantity} → ${inventory.quantity} suất`,
+        before: current, after: inventory, reversible: true,
+      });
+      return inventory;
+    });
+  }
+
+  listAdminOperations(limit = 100) { return listAdminOperations(this.db, "payments", limit); }
+
+  getAdminOperationKind(id: string) { return getAdminOperation(this.db, id)?.kind ?? null; }
+
+  revertInventoryOperation(id: string, actor: AdminIdentity): PlanInventory {
+    return this.transaction(() => {
+      const operation = getAdminOperation(this.db, id);
+      if (!operation || operation.kind !== "inventory_update" || operation.reverted_at || !operation.reversible)
+        throw new Error("Thao tác không thể hoàn tác.");
+      if (actor.role !== "owner" && operation.actor_id !== actor.id)
+        throw new Error("Bạn chỉ có thể hoàn tác thao tác của mình.");
+      const before = operation.before_json ? JSON.parse(operation.before_json) as PlanInventory : null;
+      const after = operation.after_json ? JSON.parse(operation.after_json) as PlanInventory : null;
+      const current = this.getPlanInventory(operation.target_id);
+      if (!before || !after || !current || current.quantity !== after.quantity ||
+        current.lowStockThreshold !== after.lowStockThreshold || current.updatedAt !== after.updatedAt)
+        throw new Error("Kho đã thay đổi sau thao tác này. Hãy kiểm tra tồn kho trước khi hoàn tác.");
+      const now = nextActivityTimestamp(current.updatedAt);
+      this.db.prepare("UPDATE plan_inventory SET quantity = ?, low_stock_threshold = ?, updated_at = ? WHERE plan_id = ?")
+        .run(before.quantity, before.lowStockThreshold, now, operation.target_id);
+      markAdminOperationReverted(this.db, id, actor);
+      return this.getPlanInventory(operation.target_id)!;
+    });
   }
 
   assertPlanAvailable(planId: string) {
@@ -417,7 +494,7 @@ export class PaymentStore {
     if (!inventory) return;
     const alreadyMoved = this.db.prepare("SELECT 1 AS found FROM inventory_movements WHERE invoice_id = ? AND movement_type = 'sale'").get(invoice.id);
     if (alreadyMoved) return;
-    const now = new Date().toISOString();
+    const now = nextActivityTimestamp(inventory.updatedAt);
     const changed = this.db.prepare("UPDATE plan_inventory SET quantity = quantity - 1, updated_at = ? WHERE plan_id = ? AND quantity > 0").run(now, invoice.productId);
     if (changed.changes !== 1) throw new Error("Gói này vừa hết suất bán qua HOSTORA. Chưa ghi nhận thanh toán; vui lòng chọn gói khác.");
     this.db.prepare("INSERT INTO inventory_movements (id, plan_id, invoice_id, movement_type, delta, created_at) VALUES (?, ?, ?, 'sale', -1, ?)")
@@ -429,7 +506,7 @@ export class PaymentStore {
     const sold = this.db.prepare("SELECT 1 AS found FROM inventory_movements WHERE invoice_id = ? AND movement_type = 'sale'").get(invoice.id);
     const restored = this.db.prepare("SELECT 1 AS found FROM inventory_movements WHERE invoice_id = ? AND movement_type = 'refund'").get(invoice.id);
     if (!sold || restored) return;
-    const now = new Date().toISOString();
+    const now = nextActivityTimestamp(this.getPlanInventory(invoice.productId)?.updatedAt);
     this.db.prepare("UPDATE plan_inventory SET quantity = quantity + 1, updated_at = ? WHERE plan_id = ?").run(now, invoice.productId);
     this.db.prepare("INSERT INTO inventory_movements (id, plan_id, invoice_id, movement_type, delta, created_at) VALUES (?, ?, ?, 'refund', 1, ?)")
       .run(randomUUID(), invoice.productId, invoice.id, now);
@@ -626,12 +703,42 @@ export class PaymentStore {
       action === "approve"
         ? `${request.cancelReason ?? "Khách yêu cầu hủy"}\nAdmin xác nhận: ${detail}`
         : `${request.cancelReason ?? "Khách yêu cầu hủy"}\nAdmin từ chối: ${detail}`;
-    this.db
-      .prepare(
-        "UPDATE sale_requests SET status = ?, cancel_reason = ? WHERE id = ? AND status = 'cancel_requested'",
-      )
-      .run(status, cancelReason.slice(0, 1000), id);
-    return this.listSaleRequests().find((item) => item.id === id)!;
+    return this.transaction(() => {
+      this.db
+        .prepare(
+          "UPDATE sale_requests SET status = ?, cancel_reason = ? WHERE id = ? AND status = 'cancel_requested'",
+        )
+        .run(status, cancelReason.slice(0, 1000), id);
+      const changed = this.listSaleRequests().find((item) => item.id === id)!;
+      recordAdminOperation(this.db, {
+        kind: "sale_cancel_decision", targetId: id,
+        summary: `${action === "approve" ? "Duyệt" : "Từ chối"} hủy yêu cầu mua ${id}`,
+        before: { status: request.status },
+        after: { status: changed.status, reasonHash: createHash("sha256").update(changed.cancelReason ?? "").digest("hex") },
+        reversible: true,
+      });
+      return changed;
+    });
+  }
+
+  revertSaleCancelDecision(id: string, actor: AdminIdentity): SaleRequest {
+    return this.transaction(() => {
+      const operation = getAdminOperation(this.db, id);
+      if (!operation || operation.kind !== "sale_cancel_decision" || operation.reverted_at)
+        throw new Error("Thao tác không thể hoàn tác.");
+      if (actor.role !== "owner" && operation.actor_id !== actor.id)
+        throw new Error("Bạn chỉ có thể hoàn tác thao tác của mình.");
+      const after = operation.after_json ? JSON.parse(operation.after_json) as { status: SaleRequest["status"]; reasonHash: string } : null;
+      const current = this.listSaleRequests().find((item) => item.id === operation.target_id);
+      if (!current || !after || current.status !== after.status || current.invoiceId ||
+        createHash("sha256").update(current.cancelReason ?? "").digest("hex") !== after.reasonHash)
+        throw new Error("Yêu cầu mua đã thay đổi sau quyết định này.");
+      const detail = `${current.cancelReason ?? ""}\nAdmin hoàn tác quyết định hủy.`.slice(0, 1000);
+      this.db.prepare("UPDATE sale_requests SET status = 'cancel_requested', cancel_reason = ? WHERE id = ?")
+        .run(detail, current.id);
+      markAdminOperationReverted(this.db, id, actor);
+      return this.listSaleRequests().find((item) => item.id === current.id)!;
+    });
   }
 
   createAdminEmailCode(now = Date.now()): { code: string; expiresAt: string } {
@@ -822,6 +929,10 @@ export class PaymentStore {
           ? "Hóa đơn được tạo sau khi khách chốt báo giá trong cuộc trò chuyện AI."
           : "Hóa đơn được tạo bởi quản trị viên.",
       );
+      recordAdminOperation(this.db, {
+        kind: "invoice_create", targetId: id, summary: `Tạo hóa đơn ${id}`,
+        before: null, after: { status: "pending", updatedAt: now }, reversible: true,
+      });
     });
     return { ...this.getInvoice(id)!, accessCode };
   }
@@ -829,6 +940,28 @@ export class PaymentStore {
   getInvoice(id: string): Invoice | null {
     const row = this.db.prepare("SELECT * FROM invoices WHERE id = ?").get(id) as InvoiceRow | undefined;
     return row ? toInvoice(row) : null;
+  }
+
+  revertInvoiceCreation(id: string, actor: AdminIdentity): Invoice {
+    return this.transaction(() => {
+      const operation = getAdminOperation(this.db, id);
+      if (!operation || operation.kind !== "invoice_create" || operation.reverted_at)
+        throw new Error("Thao tác không thể hoàn tác.");
+      if (actor.role !== "owner" && operation.actor_id !== actor.id)
+        throw new Error("Bạn chỉ có thể hoàn tác thao tác của mình.");
+      const invoice = this.getInvoice(operation.target_id);
+      const after = operation.after_json ? JSON.parse(operation.after_json) as { updatedAt: string } : null;
+      if (!invoice || !after || invoice.status !== "pending" || invoice.updatedAt !== after.updatedAt || invoice.provider || invoice.providerReference)
+        throw new Error("Hóa đơn đã đi vào thanh toán hoặc đã thay đổi; không thể hoàn tác tự động.");
+      const now = new Date().toISOString();
+      this.db.prepare("UPDATE invoices SET status = 'cancelled', updated_at = ? WHERE id = ? AND status = 'pending'").run(now, invoice.id);
+      if (invoice.voucherCode) this.db.prepare("UPDATE vouchers SET status = 'active', redeemed_invoice_id = NULL, redeemed_at = NULL WHERE code = ? AND status = 'redeemed' AND redeemed_invoice_id = ?")
+        .run(invoice.voucherCode, invoice.id);
+      this.db.prepare("UPDATE sale_requests SET status = 'new', invoice_id = NULL WHERE invoice_id = ? AND status = 'invoiced'").run(invoice.id);
+      this.addEvent(invoice.id, "admin_reverted", `Quản trị viên ${actor.username} hoàn tác việc tạo hóa đơn.`);
+      markAdminOperationReverted(this.db, id, actor);
+      return this.getInvoice(invoice.id)!;
+    });
   }
 
   listInvoices(): Invoice[] {
@@ -1051,6 +1184,7 @@ export class PaymentStore {
         this.addEvent(id, "voucher_issued", "Đã phát voucher 100.000đ cho đơn tiếp theo từ 1.000.000đ.");
       }
       if (status === "refund_requested") this.addEvent(id, "refund_requested", "Khách đã yêu cầu hủy trong lúc thanh toán; cần hoàn tiền.");
+      recordAdminOperation(this.db, { kind: "payment_reconcile", targetId: id, summary: `Đối soát thanh toán ${id} · ${status}`, reversible: false, reason: "Trạng thái thanh toán đã được xác nhận từ cổng; không thể đảo ngược nội bộ." });
       return this.getInvoice(id)!;
     });
   }
@@ -1135,7 +1269,41 @@ export class PaymentStore {
         action === "approve" ? "cancel_approved" : "cancel_rejected",
         `Quản trị viên ${action === "approve" ? "xác nhận hủy" : "từ chối hủy"}: ${detail}`,
       );
-      return this.getInvoice(id)!;
+      const changed = this.getInvoice(id)!;
+      recordAdminOperation(this.db, {
+        kind: "invoice_cancel_decision", targetId: id,
+        summary: `${action === "approve" ? "Duyệt" : "Từ chối"} hủy hóa đơn ${id}`,
+        before: { status: invoice.status, updatedAt: invoice.updatedAt, voucherCode: invoice.voucherCode },
+        after: { status: changed.status, updatedAt: changed.updatedAt },
+        reversible: !invoice.provider,
+        reason: invoice.provider ? "Đơn đã mở thanh toán qua cổng; cần đối soát thủ công." : undefined,
+      });
+      return changed;
+    });
+  }
+
+  revertInvoiceCancelDecision(id: string, actor: AdminIdentity): Invoice {
+    return this.transaction(() => {
+      const operation = getAdminOperation(this.db, id);
+      if (!operation || operation.kind !== "invoice_cancel_decision" || operation.reverted_at || !operation.reversible)
+        throw new Error("Thao tác không thể hoàn tác tự động.");
+      if (actor.role !== "owner" && operation.actor_id !== actor.id)
+        throw new Error("Bạn chỉ có thể hoàn tác thao tác của mình.");
+      const before = operation.before_json ? JSON.parse(operation.before_json) as { status: InvoiceStatus; voucherCode: string | null } : null;
+      const after = operation.after_json ? JSON.parse(operation.after_json) as { status: InvoiceStatus; updatedAt: string } : null;
+      const current = this.getInvoice(operation.target_id);
+      if (!before || !after || !current || current.status !== after.status || current.updatedAt !== after.updatedAt || current.provider)
+        throw new Error("Hóa đơn đã thay đổi sau quyết định này.");
+      if (after.status === "cancelled" && before.voucherCode) {
+        const changed = this.db.prepare("UPDATE vouchers SET status = 'redeemed', redeemed_invoice_id = ?, redeemed_at = ? WHERE code = ? AND status = 'active' AND redeemed_invoice_id IS NULL")
+          .run(current.id, new Date().toISOString(), before.voucherCode);
+        if (!changed.changes) throw new Error("Voucher đã được dùng sau khi hủy; cần xử lý thủ công.");
+      }
+      this.db.prepare("UPDATE invoices SET status = ?, updated_at = ? WHERE id = ?")
+        .run(before.status, new Date().toISOString(), current.id);
+      this.addEvent(current.id, "admin_reverted", `Quản trị viên ${actor.username} hoàn tác quyết định hủy.`);
+      markAdminOperationReverted(this.db, id, actor);
+      return this.getInvoice(current.id)!;
     });
   }
 
@@ -1160,6 +1328,7 @@ export class PaymentStore {
       this.db.prepare("UPDATE invoices SET status = 'refund_pending', refund_reference = ?, updated_at = ? WHERE id = ?")
         .run(reference, new Date().toISOString(), id);
       this.addEvent(id, "refund_pending", `Quản trị viên duyệt: ${note.trim()} Đã gửi yêu cầu tới cổng thanh toán.`, `refund:pending:${reference}`);
+      recordAdminOperation(this.db, { kind: "refund_approve", targetId: id, summary: `Duyệt hoàn tiền ${id}`, reversible: false, reason: "Lệnh hoàn tiền có thể đã được cổng thanh toán tiếp nhận; phải đối soát." });
       return this.getInvoice(id)!;
     });
   }
@@ -1176,6 +1345,7 @@ export class PaymentStore {
           .run(invoice.earnedVoucherCode, new Date().toISOString());
       }
       this.addEvent(id, "refund_rejected", detail);
+      recordAdminOperation(this.db, { kind: "refund_reject", targetId: id, summary: `Từ chối hoàn tiền ${id}`, reversible: false, reason: "Khách đã được thông báo; cần xử lý lại bằng quy trình hoàn tiền." });
       return this.getInvoice(id)!;
     });
   }
@@ -1187,6 +1357,7 @@ export class PaymentStore {
       this.db.prepare("UPDATE invoices SET status = 'refund_requested', refund_reference = NULL, updated_at = ? WHERE id = ?")
         .run(new Date().toISOString(), id);
       this.addEvent(id, "refund_failed", detail.slice(0, 300), `refund:failed:${reference}`);
+      recordAdminOperation(this.db, { kind: "refund_reconcile", targetId: id, summary: `Đối soát hoàn tiền thất bại ${id}`, reversible: false, reason: "Kết quả từ cổng thanh toán không thể đảo ngược nội bộ." });
       return this.getInvoice(id)!;
     });
   }
@@ -1205,6 +1376,7 @@ export class PaymentStore {
           .run(invoice.voucherCode, id, new Date().toISOString());
       }
       this.addEvent(id, "refunded", "Cổng thanh toán xác nhận hoàn tiền.", `refund:succeeded:${reference}`);
+      recordAdminOperation(this.db, { kind: "refund_reconcile", targetId: id, summary: `Đối soát hoàn tiền thành công ${id}`, reversible: false, reason: "Tiền đã hoàn qua cổng thanh toán; không thể thu hồi bằng nút hoàn tác." });
       return this.getInvoice(id)!;
     });
   }

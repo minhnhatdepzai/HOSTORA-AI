@@ -528,6 +528,25 @@ Sao chép `.env.example` thành `.env.local`. Nhóm biến chính:
 
 Không commit `.env.local`, API key, token, cookie, SQLite runtime, dữ liệu khách hoặc trace chứa PII.
 
+### Tài khoản và hoàn tác quản trị
+
+Trang `/admin/login` cho chủ cửa hàng đăng nhập bằng tên `owner` với
+`HOSTORA_ADMIN_PASSWORD` trong `.env.local`, hoặc dùng mã email đã cấu hình.
+Chủ cửa hàng tạo tài khoản nhân viên riêng tại `/admin/activity`; mật khẩu tạm
+chỉ hiện một lần. Tắt tài khoản hoặc đặt lại mật khẩu sẽ vô hiệu hóa mọi phiên
+cũ của nhân viên đó.
+
+`/admin/activity` ghi người thực hiện, thời điểm và kết quả của thay đổi kho,
+danh mục, tài khoản nhân viên, hóa đơn, quyết định hủy, hỗ trợ và hoàn tiền.
+Nhân viên chỉ hoàn tác thao tác của mình; chủ cửa hàng có thể hoàn tác của mọi
+người. Hoàn tác kho/danh mục/trạng thái hỗ trợ chỉ chạy khi dữ liệu chưa đổi;
+hóa đơn chỉ hoàn tác khi còn chờ và chưa mở cổng thanh toán. Quyết định hủy
+được đưa về trạng thái chờ và lên lịch email đính chính. Thao tác thanh toán
+đã ra cổng, hoàn tiền, email đã giao và câu trả lời đã hiển thị cho khách được
+ghi nhật ký nhưng cần xử lý bù/đối soát; không có nút đảo ngược tiền hoặc thu
+hồi email. Lead cũ lưu trong localStorage có nút hoàn tác lần sửa gần nhất trên
+chính trình duyệt đó, không phải dữ liệu dùng chung giữa các tài khoản.
+
 ## Kiểm thử và minh chứng
 
 Chạy toàn bộ gate trước khi bàn giao:

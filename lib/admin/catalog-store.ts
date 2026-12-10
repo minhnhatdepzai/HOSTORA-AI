@@ -2,6 +2,8 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
+import { ensureAdminOperations, getAdminOperation, listAdminOperations, markAdminOperationReverted, nextActivityTimestamp, recordAdminOperation } from "@/lib/admin/activity";
+import type { AdminIdentity } from "@/lib/payments/admin-auth";
 import {
   productCatalog,
   type ProductCategory,
@@ -88,6 +90,7 @@ export class CatalogStore {
       CREATE INDEX IF NOT EXISTS catalog_products_status_updated ON catalog_products(status, updated_at DESC);
       CREATE INDEX IF NOT EXISTS catalog_products_category_name ON catalog_products(category, name);
     `);
+    ensureAdminOperations(this.db);
     this.seedProducts(seed);
   }
 
@@ -122,11 +125,20 @@ export class CatalogStore {
   createProduct(input: z.input<typeof adminProductSchema>): AdminProduct {
     const value = adminProductSchema.parse(input);
     const now = new Date().toISOString();
-    this.db.prepare(`INSERT INTO catalog_products
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      this.db.prepare(`INSERT INTO catalog_products
       (id, provider, name, category, price_from_vnd, billing_unit, summary, best_for_json, source_url, verified_at, price_note, status, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(value.id, value.provider, value.name, value.category, value.priceFromVnd, value.billingUnit, value.summary, JSON.stringify(value.bestFor), value.sourceUrl, value.verifiedAt, value.priceNote ?? null, value.status, now, now);
-    return this.getProduct(value.id)!;
+      const product = this.getProduct(value.id)!;
+      recordAdminOperation(this.db, { kind: "catalog_create", targetId: value.id, summary: `Thêm dịch vụ ${value.provider} ${value.name}`, before: null, after: product, reversible: true });
+      this.db.exec("COMMIT");
+      return product;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   getProduct(id: string): AdminProduct | null {
@@ -139,9 +151,55 @@ export class CatalogStore {
     if (!current) throw new Error("Không tìm thấy dịch vụ.");
     const patch = productPatchSchema.parse(input);
     const value = adminProductSchema.parse({ ...current, ...patch, id });
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      this.writeProduct(id, value);
+      const product = this.getProduct(id)!;
+      recordAdminOperation(this.db, { kind: "catalog_update", targetId: id, summary: `Sửa dịch vụ ${value.provider} ${value.name}`, before: current, after: product, reversible: true });
+      this.db.exec("COMMIT");
+      return product;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  private writeProduct(id: string, value: AdminProduct | z.output<typeof adminProductSchema>) {
+    const updatedAt = nextActivityTimestamp(this.getProduct(id)?.updatedAt);
     this.db.prepare(`UPDATE catalog_products SET provider=?, name=?, category=?, price_from_vnd=?, billing_unit=?, summary=?, best_for_json=?, source_url=?, verified_at=?, price_note=?, status=?, updated_at=? WHERE id=?`)
-      .run(value.provider, value.name, value.category, value.priceFromVnd, value.billingUnit, value.summary, JSON.stringify(value.bestFor), value.sourceUrl, value.verifiedAt, value.priceNote ?? null, value.status, new Date().toISOString(), id);
-    return this.getProduct(id)!;
+      .run(value.provider, value.name, value.category, value.priceFromVnd, value.billingUnit, value.summary, JSON.stringify(value.bestFor), value.sourceUrl, value.verifiedAt, value.priceNote ?? null, value.status, updatedAt, id);
+  }
+
+  listAdminOperations(limit = 100) { return listAdminOperations(this.db, "catalog", limit); }
+
+  revertAdminOperation(id: string, actor: AdminIdentity): AdminProduct {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const operation = getAdminOperation(this.db, id);
+      if (!operation || operation.reverted_at || !operation.reversible || !["catalog_create", "catalog_update"].includes(operation.kind))
+        throw new Error("Thao tác không thể hoàn tác.");
+      if (actor.role !== "owner" && operation.actor_id !== actor.id)
+        throw new Error("Bạn chỉ có thể hoàn tác thao tác của mình.");
+      const current = this.getProduct(operation.target_id);
+      const after = operation.after_json ? JSON.parse(operation.after_json) as AdminProduct : null;
+      if (!current || !after || JSON.stringify(current) !== JSON.stringify(after))
+        throw new Error("Dịch vụ đã thay đổi sau thao tác này. Hãy kiểm tra lịch sử trước khi hoàn tác.");
+      if (operation.kind === "catalog_create") {
+        this.db.prepare("UPDATE catalog_products SET status = 'archived', updated_at = ? WHERE id = ?")
+          .run(nextActivityTimestamp(current.updatedAt), operation.target_id);
+      } else {
+        const before = operation.before_json ? adminProductSchema.parse(JSON.parse(operation.before_json)) : null;
+        if (!before) throw new Error("Thiếu dữ liệu để hoàn tác.");
+        this.writeProduct(operation.target_id, before);
+      }
+      markAdminOperationReverted(this.db, id, actor);
+      const product = this.getProduct(operation.target_id)!;
+      this.db.exec("COMMIT");
+      return product;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   archiveProduct(id: string) { return this.updateProduct(id, { status: "archived" }); }

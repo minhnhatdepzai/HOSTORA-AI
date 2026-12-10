@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { parseRequestJson } from "@/lib/api-validation";
 import { getCustomerStore } from "@/lib/customer/store";
-import { adminSessionFromRequest, sameOrigin } from "@/lib/payments/admin-auth";
+import { adminIdentityFromRequest, adminSessionFromRequest, sameOrigin } from "@/lib/payments/admin-auth";
+import { asAdminActor } from "@/lib/admin/activity";
 
 export const runtime = "nodejs";
 
@@ -59,10 +60,10 @@ export async function PATCH(request: Request) {
       .strict(),
   );
   if (parsed.response) return parsed.response;
-  const conversation = getCustomerStore().replyToAiConversation(
+  const conversation = asAdminActor(adminIdentityFromRequest(request)!, () => getCustomerStore().replyToAiConversation(
     parsed.data.id,
     parsed.data.reply,
-  );
+  ));
   if (!conversation)
     return Response.json(
       { error: "Không tìm thấy cuộc trò chuyện." },

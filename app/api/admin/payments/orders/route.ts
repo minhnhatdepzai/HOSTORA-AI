@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { adminSessionFromRequest, sameOrigin } from "@/lib/payments/admin-auth";
+import { adminIdentityFromRequest, adminSessionFromRequest, sameOrigin } from "@/lib/payments/admin-auth";
+import { asAdminActor } from "@/lib/admin/activity";
 import { jsonError, noStoreJson, parseSmallJson } from "@/lib/payments/route-utils";
 import { getPaymentStore } from "@/lib/payments/store";
 import { emailStatusFromEnv, notifyInvoiceCreated, scheduleOrderEmail } from "@/lib/payments/email";
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
   if (!adminSessionFromRequest(request)) return jsonError("Cần đăng nhập quản trị.", 401);
   try {
     const input = await parseSmallJson(request, createSchema);
-    const invoice = getPaymentStore().createInvoice(input);
+    const invoice = asAdminActor(adminIdentityFromRequest(request)!, () => getPaymentStore().createInvoice(input));
     scheduleOrderEmail(() => notifyInvoiceCreated(invoice));
     return noStoreJson(invoice, 201);
   } catch {

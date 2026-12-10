@@ -9,6 +9,8 @@ export function AdminLogin({ nextPath }: { nextPath: string }) {
   const router = useRouter();
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState("");
+  const [username, setUsername] = useState("owner");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -51,6 +53,28 @@ export function AdminLogin({ nextPath }: { nextPath: string }) {
     }
   }
 
+  async function loginWithPassword(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/payments/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      const result = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Tên đăng nhập hoặc mật khẩu không đúng.");
+      setPassword("");
+      router.replace(nextPath);
+      router.refresh();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Không thể đăng nhập.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main className="admin-login-shell">
       <section className="admin-login-story" aria-label="HOSTORA quản trị">
@@ -62,16 +86,27 @@ export function AdminLogin({ nextPath }: { nextPath: string }) {
           <i /><i /><i /><b>H</b>
         </div>
         <p className="admin-login-kicker">CỬA KIỂM SOÁT RIÊNG</p>
-        <h1>Một mã ngắn.<br />Toàn bộ dữ liệu được giữ kín.</h1>
-        <p>Đơn hàng, doanh thu và danh mục dịch vụ chỉ xuất hiện sau khi email quản trị xác minh thành công.</p>
+        <h1>Vào đúng tài khoản.<br />Theo dõi từng thay đổi.</h1>
+        <p>Đơn hàng, doanh thu và danh mục dịch vụ chỉ xuất hiện sau khi quản trị viên đăng nhập.</p>
       </section>
 
       <section className="admin-login-panel">
         <div className="admin-login-card">
           <span className="admin-login-icon"><ShieldCheck size={22} /></span>
-          <p className="admin-login-step">XÁC MINH NHÂN VIÊN</p>
+          <p className="admin-login-step">TÀI KHOẢN QUẢN TRỊ</p>
           <h2>Đăng nhập quản trị</h2>
-          <p className="admin-login-copy">Mã dùng một lần có hiệu lực 10 phút và chỉ được gửi tới email quản trị đã đăng ký.</p>
+          <p className="admin-login-copy">Dùng tài khoản riêng để thao tác được ghi theo người thực hiện. Chủ cửa hàng vẫn có thể đăng nhập bằng mã email.</p>
+
+          <form onSubmit={loginWithPassword} className="admin-login-form">
+            <label htmlFor="admin-login-username">Tên đăng nhập</label>
+            <input id="admin-login-username" className="admin-login-field" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required minLength={3} maxLength={32} />
+            <label htmlFor="admin-login-password">Mật khẩu</label>
+            <input id="admin-login-password" className="admin-login-field" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+            <button className="button-primary admin-login-action" disabled={busy || !password}>
+              {busy ? "Đang kiểm tra" : "Đăng nhập"} <ArrowRight size={17} />
+            </button>
+          </form>
+          <p className="admin-login-copy" style={{ marginTop: 24 }}>Hoặc dùng mã email của chủ cửa hàng</p>
 
           {!sent ? (
             <button className="button-primary admin-login-action" onClick={() => void requestCode()} disabled={busy}>

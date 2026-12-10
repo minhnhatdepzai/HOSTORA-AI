@@ -17,6 +17,7 @@ import {
   PackageCheck,
   Phone,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldCheck,
   Sparkles,
@@ -135,6 +136,7 @@ export function AdminControlCenter({ catalog }: { catalog: CatalogSummary }) {
   const [statusFilter, setStatusFilter] = useState<LeadStatus | "all">("all");
   const [classifying, setClassifying] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [localLeadUndo, setLocalLeadUndo] = useState<{ before: string | null; after: string } | null>(null);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [activeSection, setActiveSection] = useState("#tong-quan");
   useEffect(() => {
@@ -281,11 +283,25 @@ export function AdminControlCenter({ catalog }: { catalog: CatalogSummary }) {
   }, [leads, query, statusFilter]);
 
   function saveLeads(next: AdminLead[]) {
-    localStorage.setItem(
-      "hostora:leads",
-      mergeStoredLeads(localStorage.getItem("hostora:leads"), next),
-    );
+    const before = localStorage.getItem("hostora:leads");
+    const after = mergeStoredLeads(before, next);
+    localStorage.setItem("hostora:leads", after);
+    setLocalLeadUndo({ before, after });
     setLeads(next);
+  }
+
+  function undoLocalLeadChange() {
+    if (!localLeadUndo) return;
+    if (localStorage.getItem("hostora:leads") !== localLeadUndo.after) {
+      setLocalLeadUndo(null);
+      setMessage("Dữ liệu khách trên trình duyệt đã đổi; hãy tải lại trước khi hoàn tác.");
+      return;
+    }
+    if (localLeadUndo.before === null) localStorage.removeItem("hostora:leads");
+    else localStorage.setItem("hostora:leads", localLeadUndo.before);
+    setLocalLeadUndo(null);
+    loadLocalData();
+    setMessage("Đã hoàn tác thay đổi khách hàng trên trình duyệt này.");
   }
 
   function updateStatus(id: string, status: LeadStatus) {
@@ -414,6 +430,12 @@ export function AdminControlCenter({ catalog }: { catalog: CatalogSummary }) {
           >
             <PackageCheck size={18} /> Đơn hàng & hoàn tiền
           </Link>
+          <Link href="/admin/assistant" className="flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-bold text-slate-300 hover:bg-white/10 hover:text-white">
+            <Bot size={18} /> Trợ lý vận hành
+          </Link>
+          <Link href="/admin/activity" className="flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-bold text-slate-300 hover:bg-white/10 hover:text-white">
+            <RotateCcw size={18} /> Nhật ký & hoàn tác
+          </Link>
           <Link
             href="/admin/support"
             className="flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-bold text-slate-300 hover:bg-white/10 hover:text-white"
@@ -512,6 +534,12 @@ export function AdminControlCenter({ catalog }: { catalog: CatalogSummary }) {
                 >
                   <PackageCheck size={18} /> Đơn hàng & hoàn tiền
                 </Link>
+                <Link href="/admin/assistant" onClick={() => setMobileMenu(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-200 hover:bg-white/10">
+                  <Bot size={18} /> Trợ lý vận hành
+                </Link>
+                <Link href="/admin/activity" onClick={() => setMobileMenu(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-200 hover:bg-white/10">
+                  <RotateCcw size={18} /> Nhật ký & hoàn tác
+                </Link>
               </nav>
             </div>
           </div>
@@ -535,6 +563,7 @@ export function AdminControlCenter({ catalog }: { catalog: CatalogSummary }) {
               <span className="flex items-center gap-2">
                 <CheckCircle2 size={17} /> {message}
               </span>
+              {localLeadUndo ? <button type="button" onClick={undoLocalLeadChange} className="ml-auto mr-3 text-sm font-bold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-blue">Hoàn tác thay đổi khách</button> : null}
               <button
                 aria-label="Đóng thông báo"
                 onClick={() => setMessage("")}

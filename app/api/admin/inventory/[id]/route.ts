@@ -1,5 +1,6 @@
 import { z, ZodError } from "zod";
-import { adminSessionFromRequest, sameOrigin } from "@/lib/payments/admin-auth";
+import { adminIdentityFromRequest, sameOrigin } from "@/lib/payments/admin-auth";
+import { asAdminActor } from "@/lib/admin/activity";
 import { jsonError, noStoreJson, parseSmallJson } from "@/lib/payments/route-utils";
 import { getPaymentStore } from "@/lib/payments/store";
 
@@ -14,13 +15,14 @@ type Context = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, context: Context) {
   if (!sameOrigin(request)) return jsonError("Nguồn yêu cầu không hợp lệ.", 403);
-  if (!adminSessionFromRequest(request)) return jsonError("Cần đăng nhập quản trị.", 401);
+  const actor = adminIdentityFromRequest(request);
+  if (!actor) return jsonError("Cần đăng nhập quản trị.", 401);
   try {
     const { id } = await context.params;
     const input = await parseSmallJson(request, inventoryPatchSchema, 2_000);
-    const inventory = "delta" in input
+    const inventory = asAdminActor(actor, () => "delta" in input
       ? getPaymentStore().adjustPlanInventory(id, input.delta)
-      : getPaymentStore().setPlanInventory(id, input.quantity, input.lowStockThreshold);
+      : getPaymentStore().setPlanInventory(id, input.quantity, input.lowStockThreshold));
     return noStoreJson({ inventory });
   } catch (error) {
     if (error instanceof ZodError) return jsonError("Số lượng chưa hợp lệ.", 400);
