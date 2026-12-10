@@ -4,6 +4,8 @@ from pathlib import Path
 from build_admin_assistant_dataset import build_all
 from build_admin_assistant_dataset_v2 import build_all as build_v2
 from build_admin_assistant_challenge import build as build_challenge
+from build_admin_assistant_dataset_v3 import build_all as build_v3
+from build_admin_assistant_dataset_v4 import build_all as build_v4
 from evaluate_admin_assistant import required_term_present, valid_plan
 
 
@@ -64,3 +66,27 @@ def test_challenge_uses_new_targets_and_valid_actions(tmp_path: Path):
     assert len(challenge) >= 12
     assert prompts(challenge).isdisjoint(prompts(train + holdout))
     assert all(valid_plan(json.loads(item["completion"][0]["content"])) for item in challenge)
+
+
+def test_v3_adds_deeper_analysis_and_keeps_holdout_disjoint(tmp_path: Path):
+    manifest = build_v3(tmp_path)
+    assert manifest.counts["admin_assistant_v3_train"] >= 350
+    assert manifest.counts["admin_assistant_v3_holdout"] >= 38
+    train = [json.loads(line) for line in (tmp_path / "admin_assistant_v3_train.jsonl").read_text().splitlines()]
+    holdout = [json.loads(line) for line in (tmp_path / "admin_assistant_v3_holdout.jsonl").read_text().splitlines()]
+    prompts = lambda rows: {json.dumps(item["prompt"], ensure_ascii=False, sort_keys=True) for item in rows}
+    assert prompts(train).isdisjoint(prompts(holdout))
+    assert len(prompts(train)) == len(train)
+    assert all(valid_plan(json.loads(item["completion"][0]["content"])) for item in train + holdout)
+    assert any("liên hệ ngoài hệ thống" in item["completion"][0]["content"] for item in train)
+    assert all("@" not in item["completion"][0]["content"] for item in train + holdout)
+
+
+def test_v4_balances_detailed_answers_without_touching_holdout(tmp_path: Path):
+    previous = build_v3(tmp_path / "v3")
+    current = build_v4(tmp_path / "v4")
+    assert current.counts["admin_assistant_v4_train"] >= 500
+    assert current.files["admin_assistant_v4_holdout"] == previous.files["admin_assistant_v3_holdout"]
+    train = [json.loads(line) for line in (tmp_path / "v4/admin_assistant_v4_train.jsonl").read_text().splitlines()]
+    assert sum(item["case_id"].startswith("v4-") for item in train) >= 140
+    assert all(valid_plan(json.loads(item["completion"][0]["content"])) for item in train)

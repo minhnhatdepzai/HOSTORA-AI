@@ -42,7 +42,7 @@ def ollama_url() -> str:
 def valid_plan(value: object) -> bool:
     if not isinstance(value, dict) or set(value) != {"answer", "actions"}:
         return False
-    if not isinstance(value["answer"], str) or not 1 <= len(value["answer"].strip()) <= 1800:
+    if not isinstance(value["answer"], str) or not 1 <= len(value["answer"].strip()) <= 3200:
         return False
     actions = value["actions"]
     return isinstance(actions, list) and len(actions) <= 5 and all(

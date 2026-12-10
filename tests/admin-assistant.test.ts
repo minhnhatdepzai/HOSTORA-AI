@@ -348,6 +348,32 @@ describe("trợ lý quản trị local", () => {
       messages: [{ role: "user", content: "Yêu cầu mua nào đang chờ lên đơn?" }],
     }));
     expect((await pending.json() as { answer: string }).answer).toContain("Yêu cầu mua còn trạng thái “mới”");
+    const priority = await askAssistant(request("/api/admin/assistant", {
+      messages: [{ role: "user", content: "Tôi nên ưu tiên việc gì hôm nay cho shop?" }],
+    }));
+    expect((await priority.json() as { answer: string }).answer).toContain("Ưu tiên theo dữ liệu hiện có:");
+    const whyRevenue = await askAssistant(request("/api/admin/assistant", {
+      messages: [{ role: "user", content: "Vì sao doanh thu giảm khi khách hỏi mua?" }],
+    }));
+    const whyRevenueAnswer = (await whyRevenue.json() as { answer: string }).answer;
+    expect(whyRevenueAnswer).toContain("chưa xác định được nguyên nhân doanh thu tăng/giảm");
+    expect(whyRevenueAnswer).toContain("Yêu cầu mua còn trạng thái “mới”");
+  });
+
+  it("không chuẩn bị cập nhật kho từ câu hỏi giả định dù model trả action", async () => {
+    ollamaAnswer({ kind: "inventory_add", answer: "Đây chỉ là giả định.", targetId: "hostinger-premium", amount: 4 });
+    for (const content of [
+      "Nếu thêm 4 suất vào hostinger-premium thì sao? Chưa thực hiện nhé.",
+      "Chỉ cho biết nếu thêm 4 suất vào hostinger-premium thì tồn kho ra sao.",
+    ]) {
+      const response = await askAssistant(request("/api/admin/assistant", {
+        messages: [{ role: "user", content }],
+      }));
+      expect(response.status).toBe(200);
+      const body = await response.json() as { prepared: unknown[]; autoEligible: boolean };
+      expect(body.prepared).toHaveLength(0);
+      expect(body.autoEligible).toBe(false);
+    }
   });
 
   it("vừa trả giá có nguồn vừa chuẩn bị cập nhật kho trong một tin", async () => {

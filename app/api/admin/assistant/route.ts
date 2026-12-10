@@ -150,6 +150,10 @@ function commandClause(message: string, targetId: string, allowWholeMessage = fa
   return found.length === 1 ? found[0] : allowWholeMessage ? message : null;
 }
 
+function isAnalysisOnlyClause(clause: string) {
+  return /(?:^|\s)(?:nếu|giả sử|ví dụ|chỉ\s+(?:cho biết|hỏi|xem|giải thích|phân tích)|đang\s+(?:cân nhắc|xem xét)|chưa\s+(?:muốn|quyết định|làm|thực hiện)|không\s+(?:làm|thực hiện)|đừng\s+(?:làm|thực hiện)|trước\s+khi|rồi\s+mới)(?:\s|$|[.,!?])/iu.test(clause);
+}
+
 function directPriceAnswer(message: string, facts: AssistantFacts) {
   if (!/(?:giá|bao nhiêu|chi phí|phí gói)/iu.test(message)) return null;
   if (!/(?:giá|chi phí|phí gói)/iu.test(message) && /(?:bán được|đã bán|số đơn|bao nhiêu đơn|đơn đã trả|doanh thu|số lượng bán)/iu.test(message)) return null;
@@ -344,7 +348,7 @@ export async function POST(request: Request) {
     for (const planned of plan.actions) {
       if (targets.has(planned.targetId)) continue;
       const clause = commandClause(latest, planned.targetId, plan.actions.length === 1);
-      if (!clause) continue;
+      if (!clause || isAnalysisOnlyClause(clause)) continue;
       let action: ReturnType<typeof proposedInventoryAction> = null;
       const negatedInventory = /(?:không|đừng|chưa|chớ)\s+(?:(?:cộng\s+)?thêm|nhập|tăng|đặt|cập nhật|sửa|set|chỉnh)/iu.test(clause);
       const inventoryVerbMatches = planned.kind === "inventory_add"
@@ -368,6 +372,7 @@ export async function POST(request: Request) {
       }
     }
     const requestedActionClauses = splitCommandClauses(latest).filter((clause) =>
+      !isAnalysisOnlyClause(clause) &&
       /(?:thêm|nhập|tăng|đặt|cập nhật|sửa|set)\s+(?:số lượng\s+)?\d|(?:đặt\s+lại\s+mức|đặt\s+số\s+lượng|chỉnh\s+tồn\s+kho|cập\s+nhật\s+số\s+lượng)\s*(?:(?:thành|còn|về)\s+)?\d|(?:lên đơn|tạo đơn|lập hóa đơn|làm hóa đơn|xuất hóa đơn|xuất bản|đăng bán|mở bán|lên gian hàng|lưu trữ|ngừng bán|đưa về nháp|về nháp|trạng thái nháp|ẩn\s+)|(?:duyệt|chấp nhận|xác nhận|đồng ý|từ chối|bác|không\s+duyệt|không\s+chấp nhận)\s+(?:yêu cầu\s+)?hủy/iu.test(clause),
     );
     const unprepared = Math.max(plan.actions.length, requestedActionClauses.length) - prepared.length;

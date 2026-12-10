@@ -22,7 +22,7 @@ OLLAMA = Path.home() / ".local/ollama/bin/ollama"
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--resume", action="store_true")
-    parser.add_argument("--variant", choices=["v1", "v2"], default="v1")
+    parser.add_argument("--variant", choices=["v1", "v2", "v3", "v4"], default="v1")
     args = parser.parse_args()
     config_path = ROOT / f"configs/admin-assistant-{args.variant}.json"
     run_dir = ROOT / f"runs/admin-assistant-{args.variant}"

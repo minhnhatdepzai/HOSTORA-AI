@@ -88,6 +88,15 @@ test("câu hỏi thiếu sản phẩm vẫn nhận câu trả lời phân tích"
   await expect(answer).not.toContainText("Mình chưa chuẩn bị được thao tác");
 });
 
+test("admin hỏi việc ưu tiên và thấy lý do từ dữ liệu shop", async ({ page }) => {
+  await page.goto(`${appUrl}/admin/assistant`);
+  await page.getByRole("textbox", { name: "Tin nhắn cho trợ lý" })
+    .fill("Tôi nên ưu tiên việc gì hôm nay cho shop?");
+  await page.getByRole("button", { name: "Gửi tin nhắn" }).click();
+  await expect(page.getByText(/Ưu tiên (theo dữ liệu hiện có|hiện tại):/)).toBeVisible();
+  await expect(page.locator("p[role='alert']")).toHaveCount(0);
+});
+
 test("admin thêm suất bằng lệnh tiếng Việt và xác nhận trên dữ liệu cách ly", async ({
   page,
 }, testInfo) => {
@@ -142,6 +151,28 @@ test("admin bật tự chạy và cập nhật kho ngay từ lệnh rõ ràng", 
       .filter({ hasText: /Đã xong: Đã cập nhật Hostinger Đơn/ }),
   ).toBeVisible({ timeout: 150_000 });
   await expect(page.locator("p[role='alert']")).toHaveCount(0);
+});
+
+test("câu hỏi giả định không tự cập nhật kho dù bật tự chạy", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium-desktop", "Một luồng dữ liệu cách ly là đủ");
+  test.setTimeout(180_000);
+  await page.goto(`${appUrl}/admin/assistant`);
+  const inventory = async () => {
+    const response = await page.request.get(`${appUrl}/api/admin/inventory`);
+    const body = await response.json() as { inventory: Array<{ planId: string; quantity: number }> };
+    return body.inventory.find((item) => item.planId === "hostinger-premium")!.quantity;
+  };
+  const before = await inventory();
+  await page.getByRole("checkbox", { name: /Tự chạy lệnh tôi gửi/ }).check();
+  await page.getByRole("textbox", { name: "Tin nhắn cho trợ lý" })
+    .fill("Nếu thêm 4 suất vào hostinger-premium thì sao? Chưa thực hiện nhé.");
+  await page.getByRole("button", { name: "Gửi tin nhắn" }).click();
+  await expect(page.getByText("Đang đọc dữ liệu và hỏi Ollama local…"))
+    .toBeHidden({ timeout: 150_000 });
+  expect(await inventory()).toBe(before);
+  await expect(page.getByText("Xem trước thao tác")).toHaveCount(0);
 });
 
 test("admin hỏi giá gói và thấy giá ưu đãi, gia hạn cùng ngày xác minh", async ({

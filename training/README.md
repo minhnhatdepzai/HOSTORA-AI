@@ -59,6 +59,24 @@ Lệnh kho đơn có cú pháp và mã gói rõ ràng đi qua bộ phân tích t
 để giảm phụ thuộc vào việc model có lập action hay không; lệnh ghép vẫn cần
 model và chỉ tự chạy khi mọi bước được đối chiếu với câu admin gửi.
 
+Vòng v3 dùng 365 mẫu train, 38 holdout và 10 challenge độc lập. Adapter 4B
+đúng 33/38 thao tác so với 28/38 của 9B, nhưng chỉ đủ ý trả lời 35/38 so với
+37/38; challenge v3 là 9/10 thao tác và 7/10 ý so với 5/10 và 9/10 của 9B.
+Vòng v4 tăng lên 509 mẫu train với tình huống phân tích có sản phẩm, yêu cầu,
+tồn kho và giới hạn bằng chứng tổng hợp. V4 đúng 35/38 thao tác, đủ ý 37/38
+trên holdout; 9B là 28/38 và 37/38. Trên challenge v4 mới, v4 đúng 9/10 thao
+tác nhưng chỉ đủ ý 6/10, trong khi 9B đúng 7/10 và đủ ý 8/10. Vì vậy
+`review.json` ghi `candidate_rejected`: **runtime vẫn dùng 9B**. Cả hai tập
+đánh giá là synthetic; không dùng điểm này để hứa chất lượng với khách thật.
+Model 9B nạp lạnh khoảng 152 giây khi chuyển từ v4 trên GPU 16 GB và Ollama
+không giữ được hai model cùng lúc, nên không bật định tuyến lai hai model.
+
+API có chốt tất định: câu giả định, “chỉ hỏi” và “chưa thực hiện” không được
+chuẩn bị/tự chạy thao tác dù model trả sai `actions`. Câu hỏi về danh mục,
+tồn kho, yêu cầu chờ, doanh thu và ưu tiên thông dụng lấy dữ liệu trực tiếp từ
+database; model không quyết định con số hoặc trạng thái. Các câu phân tích khác
+vẫn do 9B trả lời và cần kiểm nguồn trước khi hành động.
+
 Cả hai vòng lưu adapter, hash, GGUF, đánh
 giá và `promotion.json` trong `training/output-admin-assistant-v*/` và
 `training/runs/admin-assistant-v*/` (bị Git ignore).
@@ -71,6 +89,15 @@ training/.venv/bin/python training/evaluate_admin_assistant.py \
   --output training/runs/admin-assistant-v2/baseline-9b.json
 training/.venv/bin/python training/run_admin_assistant_finetune.py --variant v2
 ```
+
+V3/v4 có bộ dữ liệu, config và Modelfile riêng. Để tái tạo v4, xây dữ liệu,
+đánh giá baseline trên `admin_assistant_v4_holdout.jsonl`, chạy
+`run_admin_assistant_finetune.py --variant v4`, rồi đánh giá cả baseline và
+candidate trên `admin_assistant_challenge_v4.jsonl`. Chạy
+`training/review_admin_assistant_v4.py` để đối chiếu hash và hai tập kết quả.
+Adapter, checkpoint, GGUF, manifest và báo cáo nằm trong
+`training/output-admin-assistant-v4/` và `training/runs/admin-assistant-v4/`
+(Git ignore); phần trọng số FP16 trung gian có thể tái tạo từ adapter và base.
 
 Pipeline tự giải phóng model Ollama khỏi GPU trước khi train, rồi xuất Q8,
 import và chấm candidate trên cùng holdout. `promotion.json` không tự đổi model

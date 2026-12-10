@@ -1,0 +1,19 @@
+{
+  "name": "admin-assistant-v4",
+  "base_model": "unsloth/Qwen3.5-4B",
+  "train_file": "data/admin_assistant_v4_train.jsonl",
+  "holdout_file": "data/admin_assistant_v4_holdout.jsonl",
+  "output_dir": "output-admin-assistant-v4",
+  "ollama_model": "hostora-admin-assistant:4b-q8-v4",
+  "max_length": 4096,
+  "lora_rank": 16,
+  "lora_alpha": 32,
+  "epochs": 2,
+  "learning_rate": 0.00004,
+  "per_device_train_batch_size": 2,
+  "gradient_accumulation_steps": 2,
+  "dataset_num_proc": 2,
+  "dataloader_num_workers": 2,
+  "seed": 1212,
+  "comparison_models": ["qwen3.5:9b-q8_0", "hostora-admin-assistant:4b-q8-v3"]
+}

@@ -1,0 +1,12 @@
+{
+  "version": "admin-assistant-v4",
+  "created_at": "2026-12-10T18:02:29.244779+00:00",
+  "files": {
+    "admin_assistant_v4_train": "2ae2e3153523111fc5cfacd38c56cfe17d94652b92630363035a66be174e2aba",
+    "admin_assistant_v4_holdout": "66ac9e2c2f072b52dcf19aaeecaab8d8cc9e17fef2c82e1c555935e6658d9706"
+  },
+  "counts": {
+    "admin_assistant_v4_train": 509,
+    "admin_assistant_v4_holdout": 38
+  }
+}

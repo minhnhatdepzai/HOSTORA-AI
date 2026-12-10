@@ -156,7 +156,30 @@ function revenueSection(facts: AssistantFacts) {
     `Doanh thu đã ghi nhận trong 30 ngày gần nhất: ${money(facts.revenue30DaysVnd)} từ ${facts.paidOrders30Days} đơn đã thanh toán.`,
     `30 ngày liền trước: ${money(facts.previous30DaysVnd)}; ${comparison}.`,
     `Lũy kế đã ghi nhận: ${money(facts.revenueVnd)}. Hiện có ${facts.orders.awaitingPayment} hóa đơn chờ thanh toán và ${facts.requests.new} yêu cầu mua còn trạng thái mới; các khoản chờ chưa tính vào doanh thu đã ghi nhận.`,
+    "Các số liệu này chưa xác định được nguyên nhân doanh thu tăng/giảm. Cần đối chiếu từng đơn đã thanh toán và bước xử lý yêu cầu mua trước khi quyết định tăng kho hoặc mở thêm sản phẩm.",
   ].join("\n");
+}
+
+function prioritySection(facts: AssistantFacts) {
+  const items: string[] = [];
+  if (facts.requests.new)
+    items.push(`Kiểm tra ${facts.requests.new} yêu cầu mua còn mới và xử lý theo thời điểm gửi; xác minh lịch sử liên hệ trước khi nhắn khách.`);
+  if (facts.requests.cancelRequested)
+    items.push(`Xem ${facts.requests.cancelRequested} yêu cầu hủy mua chờ duyệt, đối chiếu trạng thái đơn trước khi quyết định.`);
+  const soldOut = facts.lowStock.filter((item) => item.quantity === 0);
+  const low = facts.lowStock.filter((item) => item.quantity > 0);
+  if (soldOut.length || low.length)
+    items.push(`Xác minh khả năng cung ứng cho ${soldOut.length} gói hết suất và ${low.length} gói sắp hết trước khi nhận thêm đơn.`);
+  if (facts.orders.awaitingPayment)
+    items.push(`Đối chiếu ${facts.orders.awaitingPayment} hóa đơn chờ thanh toán; chưa cộng các khoản này vào doanh thu.`);
+  const missingPrices = facts.products.filter(
+    (product) => product.status === "published" && product.priceFromVnd === null,
+  ).length;
+  if (missingPrices || facts.missingRenewalCount)
+    items.push(`Kiểm nguồn giá cho ${missingPrices} sản phẩm chưa có giá từ và ${facts.missingRenewalCount} gói chưa có giá gia hạn xác minh.`);
+  if (!items.length)
+    return "Ưu tiên hiện tại: chưa thấy yêu cầu mua/hủy mới, gói thiếu suất, hóa đơn chờ hay khoảng trống giá trong dữ liệu đang có. Tiếp tục theo dõi và đối chiếu nguồn giá định kỳ.";
+  return `Ưu tiên theo dữ liệu hiện có:\n${items.map((item, index) => `${index + 1}. ${item}`).join("\n")}`;
 }
 
 export function directShopAnswer(
@@ -185,7 +208,7 @@ export function directShopAnswer(
     (!missingProductQuestion || explicitCurrentCatalog);
   const revenueQuestion =
     /doanh thu|so don|bao nhieu don/iu.test(normalized) &&
-    /30 ngay|thang nay|gan day|shop|cua hang|tong/iu.test(normalized) &&
+    /30 ngay|thang nay|gan day|shop|cua hang|tong|tang|giam|vi sao|tai sao|khach.*hoi mua/iu.test(normalized) &&
     !/\b(?:ma goi|ma san pham|hsr-[a-f0-9]+)\b/iu.test(normalized);
   const stockQuestion =
     /ton kho|het hang|het suat|sap het|con bao nhieu suat|goi nao het/iu.test(
@@ -196,7 +219,7 @@ export function directShopAnswer(
       normalized,
     );
   const overviewQuestion =
-    /tinh hinh.*(shop|cua hang)|shop nhu the nao|(?:shop|cua hang|hom nay).*(?:can xu ly|co van de|can chu y|can cai thien|can uu tien)|^(?:can|nen).*(?:cai thien|uu tien|xu ly|tang gi)/iu.test(
+    /tinh hinh.*(shop|cua hang)|shop nhu the nao|phan tich.*(shop|cua hang|van de)|(?:shop|cua hang|hom nay).*(?:can xu ly|co van de|can chu y|can cai thien|can uu tien)|^(?:can|nen|toi nen).*(?:cai thien|uu tien|xu ly|tang gi)|uu tien.*(?:viec|van de|hom nay)/iu.test(
       normalized,
     );
   if (
@@ -217,9 +240,10 @@ export function directShopAnswer(
     parts.push(
       `Tình hình shop tại ${new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" }).format(new Date(facts.measuredAt))}: ${facts.products.filter((item) => item.status === "published").length} sản phẩm đang hiển thị, ${facts.requests.new} yêu cầu mua mới, ${facts.requests.cancelRequested} yêu cầu hủy chờ duyệt, ${facts.orders.awaitingPayment} hóa đơn chờ thanh toán.`,
     );
+  if (overviewQuestion) parts.push(prioritySection(facts));
   if (catalogQuestion || stockQuestion || overviewQuestion)
     parts.push(stockSection(facts, stockQuestion && !catalogQuestion));
-  if (catalogQuestion || pendingQuestion || overviewQuestion)
+  if (catalogQuestion || pendingQuestion || overviewQuestion || (revenueQuestion && /khach|yeu cau|cho xu ly/iu.test(normalized)))
     parts.push(requestSection(facts));
   if (overviewQuestion || pendingQuestion)
     parts.push(cancellationSection(facts));

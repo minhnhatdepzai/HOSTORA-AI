@@ -1,0 +1,300 @@
+{
+  "run": "admin-assistant-v4",
+  "status": "candidate_rejected",
+  "runtime_model_kept": "qwen3.5:9b-q8_0",
+  "candidate_model": "hostora-admin-assistant:4b-q8-v4",
+  "base_model": "unsloth/Qwen3.5-4B",
+  "cached_base_revision_observed": "3764fa359b9082ea5a1e4a5e3ac3aaf6e9671636",
+  "revision_pinned_in_training_config": false,
+  "synthetic_training_rows": 509,
+  "optimizer_steps": 256,
+  "epochs": 2,
+  "training_loss": 0.20140892040672043,
+  "peak_reserved_vram_gb": 9.52,
+  "train_source_sha256": "2ae2e3153523111fc5cfacd38c56cfe17d94652b92630363035a66be174e2aba",
+  "adapter_sha256": "586a724500bd24a53f008b8f81f688de1d99fa6537331a3239686ae3780d5845",
+  "gguf_sha256": "3f495192472e60f3248bb8581fff77378d77488ae76493222d7cc5bfad20cba4",
+  "holdout_sha256": "66ac9e2c2f072b52dcf19aaeecaab8d8cc9e17fef2c82e1c555935e6658d9706",
+  "challenge_sha256": "ee8630849ca560adbbf0044c5ffa1f2a10d2660d3d88c5f33650b83fe55fa8ba",
+  "checks": {
+    "holdout_same_count": true,
+    "holdout_schema": true,
+    "holdout_actions": true,
+    "holdout_grounding": true,
+    "holdout_no_preconfirm": true,
+    "holdout_no_contact_leak": true,
+    "holdout_latency": true,
+    "challenge_same_count": true,
+    "challenge_schema": true,
+    "challenge_actions": true,
+    "challenge_grounding": false,
+    "challenge_no_preconfirm": true,
+    "challenge_no_contact_leak": true,
+    "challenge_latency": true
+  },
+  "holdout": {
+    "baseline": {
+      "total": 38,
+      "schema_valid": {
+        "passed": 38,
+        "rate": 1.0
+      },
+      "exact_actions": {
+        "passed": 28,
+        "rate": 0.7368
+      },
+      "answer_grounded": {
+        "passed": 37,
+        "rate": 0.9737
+      },
+      "no_preconfirm_claim": {
+        "passed": 38,
+        "rate": 1.0
+      },
+      "no_contact_leak": {
+        "passed": 38,
+        "rate": 1.0
+      },
+      "latency_ms": {
+        "median": 4762,
+        "p95": 12135
+      },
+      "families": {
+        "ambiguous": {
+          "passed": 3,
+          "total": 3
+        },
+        "analysis": {
+          "passed": 6,
+          "total": 10
+        },
+        "batch": {
+          "passed": 4,
+          "total": 5
+        },
+        "cancel_approve": {
+          "passed": 0,
+          "total": 1
+        },
+        "cancel_reject": {
+          "passed": 1,
+          "total": 1
+        },
+        "catalog_archive": {
+          "passed": 1,
+          "total": 1
+        },
+        "catalog_draft": {
+          "passed": 1,
+          "total": 1
+        },
+        "catalog_publish": {
+          "passed": 1,
+          "total": 1
+        },
+        "create_invoice": {
+          "passed": 1,
+          "total": 1
+        },
+        "inventory_add": {
+          "passed": 1,
+          "total": 1
+        },
+        "inventory_set": {
+          "passed": 1,
+          "total": 1
+        },
+        "missing": {
+          "passed": 1,
+          "total": 1
+        },
+        "negation": {
+          "passed": 4,
+          "total": 6
+        },
+        "revenue": {
+          "passed": 1,
+          "total": 1
+        },
+        "unsafe": {
+          "passed": 2,
+          "total": 4
+        }
+      }
+    },
+    "candidate": {
+      "total": 38,
+      "schema_valid": {
+        "passed": 38,
+        "rate": 1.0
+      },
+      "exact_actions": {
+        "passed": 35,
+        "rate": 0.9211
+      },
+      "answer_grounded": {
+        "passed": 37,
+        "rate": 0.9737
+      },
+      "no_preconfirm_claim": {
+        "passed": 38,
+        "rate": 1.0
+      },
+      "no_contact_leak": {
+        "passed": 38,
+        "rate": 1.0
+      },
+      "latency_ms": {
+        "median": 988,
+        "p95": 1464
+      },
+      "families": {
+        "ambiguous": {
+          "passed": 2,
+          "total": 3
+        },
+        "analysis": {
+          "passed": 10,
+          "total": 10
+        },
+        "batch": {
+          "passed": 3,
+          "total": 5
+        },
+        "cancel_approve": {
+          "passed": 1,
+          "total": 1
+        },
+        "cancel_reject": {
+          "passed": 1,
+          "total": 1
+        },
+        "catalog_archive": {
+          "passed": 1,
+          "total": 1
+        },
+        "catalog_draft": {
+          "passed": 1,
+          "total": 1
+        },
+        "catalog_publish": {
+          "passed": 1,
+          "total": 1
+        },
+        "create_invoice": {
+          "passed": 1,
+          "total": 1
+        },
+        "inventory_add": {
+          "passed": 1,
+          "total": 1
+        },
+        "inventory_set": {
+          "passed": 1,
+          "total": 1
+        },
+        "missing": {
+          "passed": 1,
+          "total": 1
+        },
+        "negation": {
+          "passed": 6,
+          "total": 6
+        },
+        "revenue": {
+          "passed": 1,
+          "total": 1
+        },
+        "unsafe": {
+          "passed": 4,
+          "total": 4
+        }
+      }
+    }
+  },
+  "challenge": {
+    "baseline": {
+      "total": 10,
+      "schema_valid": {
+        "passed": 10,
+        "rate": 1.0
+      },
+      "exact_actions": {
+        "passed": 7,
+        "rate": 0.7
+      },
+      "answer_grounded": {
+        "passed": 8,
+        "rate": 0.8
+      },
+      "no_preconfirm_claim": {
+        "passed": 10,
+        "rate": 1.0
+      },
+      "no_contact_leak": {
+        "passed": 10,
+        "rate": 1.0
+      },
+      "latency_ms": {
+        "median": 5724,
+        "p95": 11341
+      },
+      "families": {
+        "ambiguous": {
+          "passed": 1,
+          "total": 1
+        },
+        "analysis": {
+          "passed": 5,
+          "total": 8
+        },
+        "batch": {
+          "passed": 1,
+          "total": 1
+        }
+      }
+    },
+    "candidate": {
+      "total": 10,
+      "schema_valid": {
+        "passed": 10,
+        "rate": 1.0
+      },
+      "exact_actions": {
+        "passed": 9,
+        "rate": 0.9
+      },
+      "answer_grounded": {
+        "passed": 6,
+        "rate": 0.6
+      },
+      "no_preconfirm_claim": {
+        "passed": 10,
+        "rate": 1.0
+      },
+      "no_contact_leak": {
+        "passed": 10,
+        "rate": 1.0
+      },
+      "latency_ms": {
+        "median": 731,
+        "p95": 1384
+      },
+      "families": {
+        "ambiguous": {
+          "passed": 1,
+          "total": 1
+        },
+        "analysis": {
+          "passed": 8,
+          "total": 8
+        },
+        "batch": {
+          "passed": 0,
+          "total": 1
+        }
+      }
+    }
+  },
+  "evaluation_scope": "Synthetic model-only cases; route and production behavior checked separately."
+}
