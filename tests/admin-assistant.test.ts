@@ -422,6 +422,48 @@ describe("trợ lý quản trị local", () => {
     expect(whyRevenueAnswer).toContain("Yêu cầu mua còn trạng thái “mới”");
   });
 
+  it("giữ phần liệt kê shop khi admin hỏi dữ liệu cùng lúc với lệnh kho", async () => {
+    const store = getPaymentStore();
+    const sale = store.createSaleRequest({
+      productId: "hostinger-web-hosting",
+      provider: "Hostinger",
+      productName: "Web Hosting",
+      contact: "synthetic-mixed@hostora.invalid",
+      profile: {
+        customerName: "Khách mẫu", phone: "", companyName: "Shop thử",
+        businessType: "Bán lẻ", currentWebsite: "", mainOffer: "Hàng mẫu",
+        serviceArea: "Toàn quốc", seoGoals: "", websiteStatus: "idea",
+        websiteGoal: "Mở shop", targetCustomers: "Người mua trực tuyến",
+        estimatedTraffic: "under_1k", budgetRange: "under_500k",
+      },
+      consultationPreference: "ai",
+      consultationChannel: "email",
+      pricing: {
+        baseAmountVnd: 955_200, monthlyVnd: 19_900,
+        billingMonths: 48, verifiedAt: "2026-10-23",
+      },
+    });
+    const mock = ollamaAnswer({
+      answer: "Đã chuẩn bị thao tác.",
+      kind: "inventory_add",
+      targetId: "hostinger-single",
+      amount: 2,
+    });
+    const response = await askAssistant(request("/api/admin/assistant", {
+      messages: [{
+        role: "user",
+        content: "Thêm 2 suất vào hostinger-single; shop có sản phẩm gì và yêu cầu mua nào đang chờ?",
+      }],
+    }));
+    expect(response.status).toBe(200);
+    const body = await response.json() as { answer: string; prepared: unknown[] };
+    expect(body.prepared).toHaveLength(1);
+    expect(body.answer).toContain("Hostinger Web Hosting (hostinger-web-hosting)");
+    expect(body.answer).toContain(sale.id);
+    expect(body.answer).not.toContain(sale.contact);
+    expect(mock).toHaveBeenCalledTimes(1);
+  });
+
   it("không chuẩn bị cập nhật kho từ câu hỏi giả định dù model trả action", async () => {
     ollamaAnswer({ kind: "inventory_add", answer: "Đây chỉ là giả định.", targetId: "hostinger-premium", amount: 4 });
     for (const content of [

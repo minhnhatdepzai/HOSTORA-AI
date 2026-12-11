@@ -1,0 +1,58 @@
+{
+  "candidate": "admin-assistant-v7-9b",
+  "recorded_at": "2026-12-11T06:05:19.559315+00:00",
+  "state": "prepared_awaiting_disk_capacity",
+  "training_started": false,
+  "blocking_gate": {
+    "required_free_bytes": 34359738368,
+    "observed_free_bytes": 31113895936,
+    "observed_free_gib": 28.98,
+    "shortfall_bytes": 3245842432
+  },
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 5060 Ti",
+    "total_mib": 16311,
+    "free_mib_at_observation": 4869,
+    "loaded_ollama_model": "qwen3.5:9b-q8_0",
+    "note": "Pipeline unloads the resident 9B Ollama model before training; two small GPU processes were also present at the observation."
+  },
+  "config_sha256": "b5f13d2b58b2b9856bbf287d5bc27d94513b1c0f83d4b0b2325eec945d10008b",
+  "dataset_version": "admin-assistant-v6",
+  "dataset_hashes": {
+    "admin_assistant_v6_train": "b271d6cc292c773b093db769d4e673ad35a92b884f21748d85d30dc0069edcdd",
+    "admin_assistant_v6_holdout": "66ac9e2c2f072b52dcf19aaeecaab8d8cc9e17fef2c82e1c555935e6658d9706",
+    "admin_assistant_challenge_v6": "aa2e658f2ffe97db5a2b0ac101f696812ca1b307b8e80e33eb6a3cffbb551799"
+  },
+  "dataset_counts": {
+    "admin_assistant_v6_train": 832,
+    "admin_assistant_v6_holdout": 38,
+    "admin_assistant_challenge_v6": 11
+  },
+  "base_model": "unsloth/Qwen3.5-9B",
+  "base_revision": "005429cee5cb648998cf2b70eebdd83175989c9a",
+  "quantization": "nf4",
+  "runtime_model_unchanged": "qwen3.5:9b-q8_0",
+  "v6_decision": "candidate_rejected",
+  "note": "V7 data build and config dry-run completed. Model training, adapter reload and evaluation have not started.",
+  "baseline_evaluation": {
+    "model": "qwen3.5:9b-q8_0",
+    "output_tokens": 800,
+    "holdout": {
+      "schema_valid": 38,
+      "exact_actions": 29,
+      "answer_grounded": 37
+    },
+    "challenge": {
+      "schema_valid": 11,
+      "exact_actions": 9,
+      "answer_grounded": 7
+    },
+    "challenge_cases": 11,
+    "challenge_latency_ms": {
+      "median": 8531,
+      "p95": 12974
+    },
+    "challenge_sha256": "aa2e658f2ffe97db5a2b0ac101f696812ca1b307b8e80e33eb6a3cffbb551799",
+    "grounding_metric_version": "admin-assistant-required-terms-v2"
+  }
+}

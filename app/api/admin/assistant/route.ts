@@ -290,7 +290,7 @@ export async function POST(request: Request) {
   if (directInventory?.kind === "inventory_add" || directInventory?.kind === "inventory_set") {
     const token = signAssistantAction(directInventory, adminSessionToken(request));
     return noStoreJson({
-      answer: `Đã chuẩn bị cập nhật ${directInventory.planName}: ${directInventory.before} → ${directInventory.after} suất.`,
+      answer: `Đã chuẩn bị cập nhật ${directInventory.planName}: ${directInventory.before} → ${directInventory.after} suất.${shopAnswer ? `\n\n${shopAnswer}` : ""}`,
       facts,
       prepared: [{ action: directInventory, token }],
       autoEligible: true,
@@ -312,7 +312,7 @@ export async function POST(request: Request) {
       });
     const token = signAssistantAction(action, adminSessionToken(request));
     return noStoreJson({
-      answer: `Đã chuẩn bị hóa đơn từ yêu cầu ${invoiceId}. Hãy kiểm tra bản xem trước rồi xác nhận.`,
+      answer: `Đã chuẩn bị hóa đơn từ yêu cầu ${invoiceId}. Hãy kiểm tra bản xem trước rồi xác nhận.${shopAnswer ? `\n\n${shopAnswer}` : ""}`,
       facts,
       prepared: [{ action, token }],
       autoEligible: true,
@@ -327,7 +327,7 @@ export async function POST(request: Request) {
       token: signAssistantAction(action, adminSessionToken(request)),
     }));
     return noStoreJson({
-      answer: `Đã chuẩn bị ${prepared.length} thao tác theo đúng thứ tự. Hãy kiểm tra bản xem trước rồi xác nhận.`,
+      answer: `Đã chuẩn bị ${prepared.length} thao tác theo đúng thứ tự. Hãy kiểm tra bản xem trước rồi xác nhận.${shopAnswer ? `\n\n${shopAnswer}` : ""}`,
       facts,
       prepared,
       autoEligible: true,
@@ -422,6 +422,7 @@ export async function POST(request: Request) {
       "admin_assistant",
       undefined,
       ADMIN_ASSISTANT_MODEL,
+      800,
     );
     const prepared: Array<{ action: NonNullable<ReturnType<typeof proposedInventoryAction>>; token: string }> = [];
     const matchedClauses: string[] = [];
@@ -469,7 +470,7 @@ export async function POST(request: Request) {
         ? "Mình chưa chuẩn bị được thao tác. Hãy nêu rõ mã gói/sản phẩm hoặc mã HSR, số lượng (nếu đổi kho) và hành động cần làm."
         : plan.answer;
     return noStoreJson({
-      answer,
+      answer: shopAnswer ? `${answer}\n\n${shopAnswer}` : answer,
       facts,
       prepared,
       autoEligible,

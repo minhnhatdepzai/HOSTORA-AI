@@ -22,15 +22,16 @@ OLLAMA = Path.home() / ".local/ollama/bin/ollama"
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--resume", action="store_true")
-    parser.add_argument("--variant", choices=["v1", "v2", "v3", "v4", "v5", "v6-9b"], default="v1")
+    parser.add_argument("--variant", choices=["v1", "v2", "v3", "v4", "v5", "v6-9b", "v7-9b"], default="v1")
     args = parser.parse_args()
     config_path = ROOT / f"configs/admin-assistant-{args.variant}.json"
     run_dir = ROOT / f"runs/admin-assistant-{args.variant}"
     baseline_path = run_dir / "baseline-9b.json"
-    candidate_path = run_dir / ("candidate-9b.json" if args.variant == "v6-9b" else "candidate-4b.json")
-    challenge = ROOT / "data/admin_assistant_challenge_v5.jsonl"
+    candidate_path = run_dir / ("candidate-9b.json" if args.variant in {"v6-9b", "v7-9b"} else "candidate-4b.json")
+    dataset_version = "v6" if args.variant == "v7-9b" else "v5"
+    challenge = ROOT / f"data/admin_assistant_challenge_{dataset_version}.jsonl"
     baseline_challenge = run_dir / "challenge-9b.json"
-    candidate_challenge = run_dir / ("challenge-candidate-9b.json" if args.variant == "v6-9b" else "challenge-4b.json")
+    candidate_challenge = run_dir / ("challenge-candidate-9b.json" if args.variant in {"v6-9b", "v7-9b"} else "challenge-4b.json")
     config = load_config(config_path)
     dataset = ROOT / config["holdout_file"]
     output = ROOT / config["output_dir"]
@@ -39,7 +40,7 @@ def main() -> None:
     def preflight() -> None:
         if not OLLAMA.is_file():
             raise RuntimeError("local Ollama CLI is missing")
-        required_free = (32 if args.variant == "v6-9b" else 22 if args.variant == "v5" else 40) * 1024**3
+        required_free = (32 if args.variant in {"v6-9b", "v7-9b"} else 22 if args.variant == "v5" else 40) * 1024**3
         if shutil.disk_usage(ROOT).free < required_free:
             raise RuntimeError(f"training needs at least {required_free // 1024**3} GiB free disk")
         if not baseline_path.is_file():
@@ -68,7 +69,7 @@ def main() -> None:
 
     def import_candidate() -> None:
         modelfile = ROOT / f"Modelfile.admin-assistant-{args.variant}"
-        if args.variant == "v6-9b":
+        if args.variant in {"v6-9b", "v7-9b"}:
             manifest = json.loads((output / "manifest.json").read_text())
             gguf = Path(manifest["gguf_path"])
             if not gguf.is_file():
@@ -109,13 +110,15 @@ def main() -> None:
             "baseline_summary": current, "candidate_summary": proposed,
             "note": "Offline synthetic gate only; review failures and verify the admin route before changing runtime.",
         }
-        if args.variant in {"v5", "v6-9b"}:
+        if args.variant in {"v5", "v6-9b", "v7-9b"}:
             from review_admin_assistant_v5 import review
             decision = review(
                 run=run_dir,
                 candidate_model=config["ollama_model"],
                 candidate_holdout_name=candidate_path.name,
                 candidate_challenge_name=candidate_challenge.name,
+                holdout_path=dataset,
+                challenge_path=challenge,
             )
         (output / "promotion.json").write_text(json.dumps(decision, ensure_ascii=False, indent=2) + "\n")
 
@@ -123,7 +126,7 @@ def main() -> None:
         Stage("preflight", preflight), Stage("unload_ollama", unload_ollama),
         Stage("train", train), Stage("export", export),
         Stage("import_candidate", import_candidate), Stage("evaluate", evaluate),
-        *([Stage("evaluate_challenge", evaluate_challenge)] if args.variant in {"v5", "v6-9b"} else []),
+        *([Stage("evaluate_challenge", evaluate_challenge)] if args.variant in {"v5", "v6-9b", "v7-9b"} else []),
         Stage("compare", compare),
     ]
 

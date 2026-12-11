@@ -1,4 +1,4 @@
-"""Review v5 on preserved holdout and fresh synthetic challenge."""
+"""Compare admin-assistant candidates on a preserved holdout and challenge."""
 
 from __future__ import annotations
 
@@ -27,9 +27,11 @@ def review(
     candidate_model: str = CANDIDATE,
     candidate_holdout_name: str = "candidate-4b.json",
     candidate_challenge_name: str = "challenge-4b.json",
+    holdout_path: Path | None = None,
+    challenge_path: Path | None = None,
 ) -> dict:
-    holdout = ROOT / "data/admin_assistant_v5_holdout.jsonl"
-    challenge = ROOT / "data/admin_assistant_challenge_v5.jsonl"
+    holdout = holdout_path or ROOT / "data/admin_assistant_v5_holdout.jsonl"
+    challenge = challenge_path or ROOT / "data/admin_assistant_challenge_v5.jsonl"
     suites = {
         "holdout": (report("baseline-9b.json", BASELINE, holdout, run),
                     report(candidate_holdout_name, candidate_model, holdout, run)),

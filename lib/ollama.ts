@@ -56,6 +56,7 @@ export async function structuredChat<T>(
   feature = "structured_chat",
   timeoutMs = TIMEOUT_MS,
   model = CHAT_MODEL,
+  maxTokens = 512,
 ): Promise<T> {
   const startedAt = performance.now();
   const response = await ollamaFetch(
@@ -75,7 +76,7 @@ export async function structuredChat<T>(
         options: {
           temperature: 0.15,
           num_ctx: Number(process.env.OLLAMA_CONTEXT_LENGTH ?? 16384),
-          num_predict: 512,
+          num_predict: maxTokens,
         },
         keep_alive: "10m",
       }),

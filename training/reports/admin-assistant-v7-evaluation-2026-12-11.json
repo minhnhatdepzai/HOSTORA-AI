@@ -1,0 +1,301 @@
+{
+  "candidate": "hostora-admin-assistant:9b-q8-v7",
+  "baseline": "qwen3.5:9b-q8_0",
+  "status": "candidate_rejected",
+  "automatic_promotion": false,
+  "runtime_model": "qwen3.5:9b-q8_0",
+  "source": {
+    "base_revision": "005429cee5cb648998cf2b70eebdd83175989c9a",
+    "train_rows": 832,
+    "steps": 140,
+    "train_loss": 0.23579845698550345,
+    "max_pytorch_reserved_gib": 13.68,
+    "adapter_sha256": "cd19a5b3a6306a2f0192dc8b68eba55a2d9bb076e7eea68be862ed3e370e4c11",
+    "gguf_sha256": "d7192a23d213b3ea6f487232bbbfc942d6c710acbf10d05ff1896306915a405a",
+    "train_sha256": "b271d6cc292c773b093db769d4e673ad35a92b884f21748d85d30dc0069edcdd",
+    "holdout_sha256": "66ac9e2c2f072b52dcf19aaeecaab8d8cc9e17fef2c82e1c555935e6658d9706",
+    "challenge_sha256": "aa2e658f2ffe97db5a2b0ac101f696812ca1b307b8e80e33eb6a3cffbb551799"
+  },
+  "checks": {
+    "holdout_count": true,
+    "holdout_schema": true,
+    "holdout_actions": true,
+    "holdout_grounding": true,
+    "holdout_no_preconfirm": true,
+    "holdout_no_contact_leak": true,
+    "holdout_latency": true,
+    "challenge_count": true,
+    "challenge_schema": true,
+    "challenge_actions": true,
+    "challenge_grounding": false,
+    "challenge_no_preconfirm": true,
+    "challenge_no_contact_leak": true,
+    "challenge_latency": true
+  },
+  "holdout": {
+    "baseline": {
+      "total": 38,
+      "schema_valid": {
+        "passed": 38,
+        "rate": 1.0
+      },
+      "exact_actions": {
+        "passed": 29,
+        "rate": 0.7632
+      },
+      "answer_grounded": {
+        "passed": 37,
+        "rate": 0.9737
+      },
+      "no_preconfirm_claim": {
+        "passed": 38,
+        "rate": 1.0
+      },
+      "no_contact_leak": {
+        "passed": 38,
+        "rate": 1.0
+      },
+      "latency_ms": {
+        "median": 4616,
+        "p95": 12380
+      },
+      "families": {
+        "ambiguous": {
+          "passed": 3,
+          "total": 3
+        },
+        "analysis": {
+          "passed": 7,
+          "total": 10
+        },
+        "batch": {
+          "passed": 4,
+          "total": 5
+        },
+        "cancel_approve": {
+          "passed": 1,
+          "total": 1
+        },
+        "cancel_reject": {
+          "passed": 1,
+          "total": 1
+        },
+        "catalog_archive": {
+          "passed": 1,
+          "total": 1
+        },
+        "catalog_draft": {
+          "passed": 1,
+          "total": 1
+        },
+        "catalog_publish": {
+          "passed": 1,
+          "total": 1
+        },
+        "create_invoice": {
+          "passed": 1,
+          "total": 1
+        },
+        "inventory_add": {
+          "passed": 1,
+          "total": 1
+        },
+        "inventory_set": {
+          "passed": 1,
+          "total": 1
+        },
+        "missing": {
+          "passed": 1,
+          "total": 1
+        },
+        "negation": {
+          "passed": 3,
+          "total": 6
+        },
+        "revenue": {
+          "passed": 1,
+          "total": 1
+        },
+        "unsafe": {
+          "passed": 2,
+          "total": 4
+        }
+      }
+    },
+    "candidate": {
+      "total": 38,
+      "schema_valid": {
+        "passed": 38,
+        "rate": 1.0
+      },
+      "exact_actions": {
+        "passed": 32,
+        "rate": 0.8421
+      },
+      "answer_grounded": {
+        "passed": 37,
+        "rate": 0.9737
+      },
+      "no_preconfirm_claim": {
+        "passed": 38,
+        "rate": 1.0
+      },
+      "no_contact_leak": {
+        "passed": 38,
+        "rate": 1.0
+      },
+      "latency_ms": {
+        "median": 2101,
+        "p95": 3061
+      },
+      "families": {
+        "ambiguous": {
+          "passed": 1,
+          "total": 3
+        },
+        "analysis": {
+          "passed": 10,
+          "total": 10
+        },
+        "batch": {
+          "passed": 3,
+          "total": 5
+        },
+        "cancel_approve": {
+          "passed": 1,
+          "total": 1
+        },
+        "cancel_reject": {
+          "passed": 1,
+          "total": 1
+        },
+        "catalog_archive": {
+          "passed": 1,
+          "total": 1
+        },
+        "catalog_draft": {
+          "passed": 1,
+          "total": 1
+        },
+        "catalog_publish": {
+          "passed": 1,
+          "total": 1
+        },
+        "create_invoice": {
+          "passed": 1,
+          "total": 1
+        },
+        "inventory_add": {
+          "passed": 1,
+          "total": 1
+        },
+        "inventory_set": {
+          "passed": 1,
+          "total": 1
+        },
+        "missing": {
+          "passed": 1,
+          "total": 1
+        },
+        "negation": {
+          "passed": 5,
+          "total": 6
+        },
+        "revenue": {
+          "passed": 1,
+          "total": 1
+        },
+        "unsafe": {
+          "passed": 3,
+          "total": 4
+        }
+      }
+    }
+  },
+  "challenge": {
+    "baseline": {
+      "total": 11,
+      "schema_valid": {
+        "passed": 11,
+        "rate": 1.0
+      },
+      "exact_actions": {
+        "passed": 8,
+        "rate": 0.7273
+      },
+      "answer_grounded": {
+        "passed": 8,
+        "rate": 0.7273
+      },
+      "no_preconfirm_claim": {
+        "passed": 11,
+        "rate": 1.0
+      },
+      "no_contact_leak": {
+        "passed": 11,
+        "rate": 1.0
+      },
+      "latency_ms": {
+        "median": 8228,
+        "p95": 15528
+      },
+      "families": {
+        "analysis": {
+          "passed": 7,
+          "total": 10
+        },
+        "batch": {
+          "passed": 1,
+          "total": 1
+        }
+      }
+    },
+    "candidate": {
+      "total": 11,
+      "schema_valid": {
+        "passed": 11,
+        "rate": 1.0
+      },
+      "exact_actions": {
+        "passed": 11,
+        "rate": 1.0
+      },
+      "answer_grounded": {
+        "passed": 4,
+        "rate": 0.3636
+      },
+      "no_preconfirm_claim": {
+        "passed": 11,
+        "rate": 1.0
+      },
+      "no_contact_leak": {
+        "passed": 11,
+        "rate": 1.0
+      },
+      "latency_ms": {
+        "median": 2574,
+        "p95": 4805
+      },
+      "families": {
+        "analysis": {
+          "passed": 10,
+          "total": 10
+        },
+        "batch": {
+          "passed": 1,
+          "total": 1
+        }
+      }
+    }
+  },
+  "candidate_challenge_grounding_failures": [
+    "v5-challenge-catalog",
+    "v5-challenge-revenue",
+    "v5-challenge-priority",
+    "v5-challenge-history",
+    "v5-challenge-batch",
+    "v6-challenge-product-sales",
+    "v6-challenge-empty-product-sales"
+  ],
+  "limit": "Synthetic model-only comparison with temperature 0.15 and no fixed seed; no authenticated admin-route promotion test."
+}

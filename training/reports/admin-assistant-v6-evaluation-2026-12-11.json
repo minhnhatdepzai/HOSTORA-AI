@@ -1,0 +1,48 @@
+{
+  "candidate": "admin-assistant-v6-9b",
+  "evaluated_at": "2026-12-11T05:39:07.668005Z",
+  "evaluation_type": "model_only_synthetic",
+  "runtime_route_tested": false,
+  "base_model": "unsloth/Qwen3.5-9B",
+  "base_revision": "005429cee5cb648998cf2b70eebdd83175989c9a",
+  "adapter_sha256": "d0ca5888abaaee4430bb04ea70fc23c7b37afe7eea44c2b6a3151ae6b510f2bf",
+  "gguf_sha256": "653c940663a8262ec6f52f6179b82e4f56125a86829abea73fcebc8b2c7e0a91",
+  "training": {
+    "steps": 124,
+    "epochs": 2,
+    "loss": 0.27492361626918277,
+    "max_vram_gib": 13.4
+  },
+  "datasets": {
+    "holdout_sha256": "66ac9e2c2f072b52dcf19aaeecaab8d8cc9e17fef2c82e1c555935e6658d9706",
+    "challenge_sha256": "3344136bb246792dda37bf77f9677241ab52fec60f63bef8025b48e454134eb5"
+  },
+  "holdout": {
+    "total": 38,
+    "baseline_actions": 28,
+    "candidate_actions": 32,
+    "baseline_answer_grounded": 37,
+    "candidate_answer_grounded": 36,
+    "candidate_median_latency_ms": 1793,
+    "answer_grounding_failures": [
+      "unseen-analysis-2",
+      "v3-insight-priority"
+    ]
+  },
+  "challenge": {
+    "total": 8,
+    "baseline_actions": 7,
+    "candidate_actions": 8,
+    "baseline_answer_grounded": 7,
+    "candidate_answer_grounded": 6,
+    "candidate_median_latency_ms": 2414,
+    "answer_grounding_failures": [
+      "v5-challenge-catalog",
+      "v5-challenge-batch"
+    ]
+  },
+  "decision": "candidate_rejected",
+  "automatic_promotion": false,
+  "runtime_model": "qwen3.5:9b-q8_0",
+  "note": "Candidate improves action matching but fails answer grounding parity on holdout and challenge. Keep the fine-tune out of the admin route."
+}

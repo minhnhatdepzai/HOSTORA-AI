@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import re
 import statistics
 import time
 from urllib.parse import urlparse
@@ -56,6 +57,14 @@ def valid_plan(value: object) -> bool:
 
 def required_term_present(term: str, answer: str) -> bool:
     normalized = answer.casefold()
+    paid_orders = re.fullmatch(r"(\d+)\s+đơn", term.strip(), re.IGNORECASE)
+    if paid_orders:
+        count = re.escape(paid_orders.group(1))
+        return bool(re.search(rf"(?<!\d){count}\s+đơn\b", normalized) or re.search(
+            rf"(?:số\s+(?:đơn|lượng\s+đơn)|đơn(?:\s+đã)?\s+thanh\s+toán)"
+            rf"\s*(?::|là)?\s*(?<!\d){count}\b",
+            normalized,
+        ))
     equivalents = {
         "tăng": ("tăng", "cao hơn", "nhiều hơn", "lớn hơn"),
         "giảm": ("giảm", "thấp hơn", "ít hơn", "nhỏ hơn"),
@@ -67,7 +76,7 @@ def evaluate_case(url: str, model: str, row: dict) -> dict:
     payload = {
         "model": model, "stream": False, "think": False, "format": FORMAT,
         "messages": row["prompt"],
-        "options": {"temperature": 0.15, "num_ctx": 16384, "num_predict": 512},
+        "options": {"temperature": 0.15, "num_ctx": 16384, "num_predict": 800},
         "keep_alive": "10m",
     }
     started = time.monotonic()

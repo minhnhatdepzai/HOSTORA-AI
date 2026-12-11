@@ -145,6 +145,55 @@ Pipeline v6 chỉ chạy khi baseline 9B cùng SHA-256 của holdout đã có tr
 GGUF thực tế. Đánh giá model-only trên cả holdout và challenge, không tự đổi
 model ở route admin.
 
+Structured output của trợ lý admin cho phép tối đa 800 token đầu ra để trả lời
+danh sách dài mà không làm thay đổi giới hạn của các tính năng AI còn lại.
+
+V6 đã hoàn tất 124 bước trên GPU 16 GiB, loss 0,2749 và VRAM đỉnh 13,4 GiB.
+Trên holdout 38 ca, candidate đúng 32/38 thao tác (9B gốc 28/38), nhưng chỉ
+đủ ý 36/38 (9B gốc 37/38). Trên challenge 8 ca, candidate đúng 8/8 thao tác
+nhưng đủ ý 6/8 (9B gốc 7/8). Vì điểm trả lời giảm trên cả hai tập,
+training/output-admin-assistant-v6-9b/promotion.json ghi candidate_rejected;
+route admin tiếp tục dùng 9B gốc. Lỗi thấy rõ: câu trả lời danh mục bỏ sót một
+yêu cầu mua đang chờ; một câu trả lời thao tác ghép không nêu mã từng bước. Một
+ca ưu tiên khác dùng fixture tồn kho mâu thuẫn (12 suất nhưng lại được gắn dưới
+ngưỡng 5), nên kết quả của riêng ca đó cần đọc kèm lỗi dữ liệu đánh giá. Báo
+cáo và danh sách ca lỗi nằm ở
+training/reports/admin-assistant-v6-evaluation-2026-12-11.json.
+
+V7 mở rộng lên 832 mẫu train tổng hợp: liệt kê đủ nhiều sản phẩm/yêu cầu trong
+một câu trả lời, phân biệt doanh số đã thanh toán với yêu cầu mới, và nêu rõ
+mã cùng thứ tự của từng thao tác ghép. Giá, doanh thu và tồn kho thực không
+được đưa vào đáp án train; model phải lấy chúng từ facts của request hiện tại.
+Holdout giữ hash 66ac9e2c…8d9706 và challenge giữ hash aa2e658f…551799
+(11 ca). Dataset đã qua kiểm tra trùng prompt, PII và dữ kiện thương mại động;
+config 9B QLoRA vượt qua dry-run. Đợt V7 hoàn thành 140/140 bước trên 832 mẫu,
+loss toàn run 0,2358; PyTorch reserved đỉnh 13,68 GiB. Adapter đã nạp lại,
+GGUF Q8 đã xuất, kiểm SHA-256 và import vào Ollama local. Artifact/đánh giá ở
+`training/output-admin-assistant-v7-9b/` và
+`training/runs/admin-assistant-v7-9b/`; model đang phục vụ chưa được đổi.
+
+Holdout model-only: đúng thao tác V7 32/38 so với 9B gốc 29/38, đủ ý 37/38
+ở cả hai, schema và không lộ liên hệ 38/38. Challenge: V7 đúng thao tác 11/11
+so với baseline chạy lại 8/11, nhưng đủ ý chỉ 4/11 so với 8/11. Trung vị
+latency tương ứng là 2.101 so với 4.616 ms trên holdout, và 2.574 so với
+8.228 ms trên challenge. Cả hai model dùng 800 token đầu ra. Baseline
+challenge trước đó đạt 9/11 thao tác và 7/11 đủ ý; khác biệt khi chạy lại cho
+thấy phép đo hiện có còn dao động ở temperature 0,15, không nên diễn giải thay
+đổi một ca là cải thiện chắc chắn. V7 bỏ sót mã yêu cầu chờ, mã thao tác ghép,
+số đơn/doanh thu từng sản phẩm trong các câu trả lời dài. Một nguyên nhân nằm
+ngay trong `build_admin_assistant_dataset_v6.py`: các mẫu `v6-snapshot-*-sales`
+đáp bằng chỉ dẫn “đọc số liệu từ facts” thay vì viết rõ số đơn và doanh thu
+đã có trong facts. Sửa nhãn ở một phiên dataset mới trước khi train tiếp.
+`promotion.json` ghi `candidate_rejected` vì độ đủ ý challenge giảm; giữ 9B
+gốc cho route admin. Bản tóm tắt có thể commit nằm ở
+`training/reports/admin-assistant-v7-evaluation-2026-12-11.json`.
+
+Đợt sau cần sửa dữ liệu huấn luyện theo **mẫu mới**, giữ challenge hiện tại để
+chấm, thêm một tập chưa thấy khác và cố định seed/temperature cho phép so sánh
+ổn định. Không đưa giá, doanh thu hay tồn kho động vào trọng số model. Dấu mốc
+preflight và hash nằm tại
+`training/reports/admin-assistant-v7-preflight-2026-12-11.json`.
+
 Pipeline tự giải phóng model Ollama khỏi GPU trước khi train, rồi xuất Q8,
 import và chấm candidate trên cùng holdout. `promotion.json` không tự đổi model
 đang phục vụ. Chỉ chọn `OLLAMA_ADMIN_ASSISTANT_MODEL` sau khi đối chiếu lỗi,

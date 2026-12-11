@@ -1,0 +1,14 @@
+{
+  "version": "admin-assistant-v6",
+  "created_at": "2026-12-11T06:09:38.770648+00:00",
+  "files": {
+    "admin_assistant_v6_train": "b271d6cc292c773b093db769d4e673ad35a92b884f21748d85d30dc0069edcdd",
+    "admin_assistant_v6_holdout": "66ac9e2c2f072b52dcf19aaeecaab8d8cc9e17fef2c82e1c555935e6658d9706",
+    "admin_assistant_challenge_v6": "aa2e658f2ffe97db5a2b0ac101f696812ca1b307b8e80e33eb6a3cffbb551799"
+  },
+  "counts": {
+    "admin_assistant_v6_train": 832,
+    "admin_assistant_v6_holdout": 38,
+    "admin_assistant_challenge_v6": 11
+  }
+}

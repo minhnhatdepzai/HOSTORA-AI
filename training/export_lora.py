@@ -37,6 +37,7 @@ def main() -> None:
                 config["base_model"],
                 revision=config["base_revision"],
                 local_files_only=True,
+                allow_patterns=["*.safetensors", "*.json", "*.jinja", "LICENSE"],
             ))
             adapter_to_load = Path(stack.enter_context(
                 TemporaryDirectory(prefix="adapter-pinned-", dir=output)
