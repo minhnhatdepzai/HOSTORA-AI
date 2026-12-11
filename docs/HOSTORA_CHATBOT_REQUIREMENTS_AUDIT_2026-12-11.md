@@ -2,7 +2,7 @@
 
 Ngày kiểm tra: 11/12/2026. Phạm vi: source hiện tại của web, admin, dữ liệu và
 training trong checkout `main`; luồng web/admin được chạy trên cơ sở dữ liệu
-kiểm thử cách ly (90 ca đạt, 14 ca được bỏ qua). “Có” nghĩa là tìm được luồng
+kiểm thử cách ly. “Có” nghĩa là tìm được luồng
 thực thi; “Một phần” nghĩa là chỉ có một phần nghiệp vụ hoặc dữ liệu; “Chưa
 có” nghĩa là chưa tìm thấy triển khai tương ứng trong repo. Kết quả không xác
 nhận dữ liệu kinh doanh ngoài repo hoặc tích hợp bên thứ ba đang hoạt động.
@@ -39,7 +39,7 @@ quả SEO.
 | Tiếng Việt, độ dài theo câu hỏi, output có cấu trúc | Có | [Prompt admin](../data/admin-assistant-prompt.json), schema Zod ở [route admin](../app/api/admin/assistant/route.ts), 800 token đầu ra riêng cho trợ lý admin. |
 | Ngữ cảnh, hồ sơ và câu hỏi tiếp theo | Một phần | [Chat memory](../lib/chat-memory.ts) giữ dữ kiện có giới hạn; [customer purchase chat](../lib/customer-purchase-chat.ts) đọc hồ sơ đúng tài khoản; [lead API](../app/api/ai/lead/route.ts) gợi ý câu hỏi tiếp theo. Chưa có hồ sơ sở thích/brand voice riêng cho từng nhóm khách. |
 | Đồng cảm, xưng hô, emoji, thuyết phục không gây áp lực | Một phần | Có cách diễn đạt tiếng Việt và vài guardrail không ép mua; chưa có quy chuẩn giọng HOSTORA hay bộ đo tuân thủ phong cách, cảm xúc, xưng hô. |
-| Không bịa, từ chối đúng, nhất quán nhiều lượt | Một phần | Giá/quyết định số học lấy từ code, nguồn có ngày, prompt yêu cầu không bịa; citation được lọc. [RAG](../lib/rag.ts) vẫn có thể trả tài liệu khi BM25 không có tín hiệu vì fallback cộng điểm authority; chưa có ngưỡng no-answer ở retrieval. |
+| Không bịa, từ chối đúng, nhất quán nhiều lượt | Một phần | Giá/quyết định số học lấy từ code, nguồn có ngày, prompt yêu cầu không bịa; citation được lọc. [RAG](../lib/rag.ts) nay lọc ứng viên không đủ điểm và có ngưỡng no-answer; [chat khách](../app/api/ai/chat/route.ts) dừng trước model khi không có nguồn, sản phẩm hoặc dữ liệu tài khoản phù hợp. Ngưỡng được đo trên tập nhỏ, chưa bảo đảm mọi câu hỏi hoặc nguồn mâu thuẫn. |
 
 ## 4. Nhận diện và phân loại khách hàng
 
@@ -87,10 +87,10 @@ quả SEO.
 
 | Nhóm | Mức độ | Bằng chứng và giới hạn |
 | --- | --- | --- |
-| Độ chính xác RAG và câu trả lời | Một phần | Có [tập truy xuất](../data/rag-eval.json), [tập khó](../data/rag-eval-hard.json), evaluator và test; chưa có bộ hội thoại thật có quyền sử dụng, nhãn no-answer/nguồn mâu thuẫn đủ rộng. |
+| Độ chính xác RAG và câu trả lời | Một phần | Có [tập truy xuất](../data/rag-eval.json), [tập khó](../data/rag-eval-hard.json), [8 câu không có đáp án](../data/rag-eval-no-answer.json), evaluator live và test production endpoint; chưa có bộ hội thoại thật có quyền sử dụng, nhãn nguồn mâu thuẫn đủ rộng hoặc phép đo end-to-end cho mọi câu trả lời. |
 | Độ đúng intent, thao tác, an toàn và latency | Một phần | [Admin evaluator](../training/evaluate_admin_assistant.py) tách schema, thao tác, ý trả lời, lộ PII và latency trên holdout/challenge tổng hợp; chưa chứng minh chuyển đổi hay hài lòng ở khách thật. |
 | KPI sale, CSAT, tỉ lệ chuyển người, tự động hóa thành công, chi phí hội thoại | Một phần | Có analytics doanh thu, funnel, sự kiện AI và số escalated; chưa thấy dashboard/định nghĩa đầy đủ của các KPI này hay chi phí GPU cho từng cuộc trò chuyện. |
-| Kiến trúc RAG, API/DB, prompt, structured output, quyền và workflow | Một phần | Các khối chính đã có; RAG business knowledge chưa có CMS và ngưỡng không đủ nguồn; automation chăm sóc và CRM tasking chưa có. |
+| Kiến trúc RAG, API/DB, prompt, structured output, quyền và workflow | Một phần | Các khối chính đã có; RAG business knowledge chưa có CMS, ngưỡng không đủ nguồn mới chỉ được hiệu chuẩn trên tập nhỏ; automation chăm sóc và CRM tasking chưa có. |
 | Tài liệu hiện có | Một phần | Có catalog, snapshot giá, knowledge hosting, schema store, tài liệu API/thanh toán và tập eval synthetic. |
 | Tài liệu cần HOSTORA cung cấp/duyệt | Chưa có | Hồ sơ/brand voice chính thức, chính sách giá/ưu đãi/hoàn tiền bản chuẩn, playbook tư vấn và xử lý từ chối, SOP hỗ trợ, quy tắc giao người, golden/negative conversations đã khử PII và được phép dùng, KPI mục tiêu. |
 
@@ -111,10 +111,26 @@ dao động vì cấu hình lấy mẫu chưa cố định seed.
 Một nhóm nhãn training về doanh số chỉ yêu cầu model “đọc facts” thay vì
 trả số đơn và doanh thu cụ thể; cần sửa ở phiên dữ liệu mới trước khi train tiếp.
 
+### Cải thiện đã kiểm bằng dữ liệu cách ly
+
+- Trợ lý admin trả số đơn và doanh thu theo mã sản phẩm từ SQLite, tách lũy kế
+  và 30 ngày theo ngày tạo hóa đơn; hóa đơn chưa trả và đã hoàn tiền không tính.
+  Câu hỏi tổng quan liệt kê tối đa 12 nhóm đơn đã ghi nhận. Bản xem trước lệnh
+  nhiều thao tác ghi rõ từng mã, số lượng và thứ tự trước khi thực hiện.
+- Truy xuất local loại tài liệu thiếu tín hiệu, sửa mở rộng nhầm “số điện
+  thoại” thành nội dung responsive, và không đưa nguồn không liên quan vào chat
+  khách khi không còn dữ liệu có căn cứ. Trên production endpoint cách ly với
+  `qwen3-embedding:4b`, 8/8 câu không có đáp án trả rỗng và 25/25 câu khó có
+  nguồn đúng trong top 5. Đây là tập nhãn nhỏ; chưa phải tỷ lệ hallucination
+  trên mọi hội thoại thật.
+- Next và eslint-config-next đã lên 16.5.1. Kiểm tra cấu trúc model local đã
+  chạy qua với `qwen3.5:9b-q8_0`; lượt nạp đầu tốn khoảng 28 giây. Giữ V7 ở
+  trạng thái bị từ chối cho tới khi chất lượng câu trả lời vượt baseline.
+
 ## Thứ tự bổ sung hợp lý
 
 1. Chốt nguồn sự thật có chủ sở hữu cho giá, ưu đãi, chính sách và SOP; thêm ngày hiệu lực/phê duyệt, rồi mới cho AI trả lời từ nguồn đó.
-2. Sửa ngưỡng truy xuất “không có nguồn phù hợp” và đo lại trên tập nhãn, đặc biệt câu không có đáp án, mã gói chính xác và phiên bản nguồn mâu thuẫn.
+2. Mở rộng bộ nhãn truy xuất “không có nguồn phù hợp”, đặc biệt mã gói chính xác và phiên bản nguồn mâu thuẫn; đo lại sau mỗi lần đổi embedding hoặc index.
 3. Viết playbook HOSTORA và điều kiện chuyển nhân viên; mở rộng CRM task/nhắc việc dựa trên trạng thái đơn và sự đồng ý của khách.
 4. Chỉ fine-tune cách diễn đạt, nhận diện ý định và thao tác khi có golden/negative cases đã được duyệt. Giá, tồn kho, khuyến mãi và tình trạng đơn tiếp tục lấy từ database/API.
 

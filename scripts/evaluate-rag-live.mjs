@@ -28,13 +28,21 @@ for (const item of cases) {
     durationMs: result.durationMs,
   });
 }
-const hits = details.filter((item) => item.hitRank !== null);
+const answered = details.filter((item) => item.expected.length > 0);
+const unanswered = details.filter((item) => item.expected.length === 0);
+const hits = answered.filter((item) => item.hitRank !== null);
+const correctNoAnswer = unanswered.filter((item) => item.top.length === 0);
 const report = {
   dataset,
   cases: details.length,
-  recallAt5: hits.length / details.length,
+  recallAt5: answered.length ? hits.length / answered.length : null,
   mrrAt5:
-    hits.reduce((sum, item) => sum + 1 / item.hitRank, 0) / details.length,
+    answered.length
+      ? hits.reduce((sum, item) => sum + 1 / item.hitRank, 0) / answered.length
+      : null,
+  noAnswerAccuracy: unanswered.length
+    ? correctNoAnswer.length / unanswered.length
+    : null,
   hybridCases: details.filter((item) => item.mode === "hybrid").length,
   lexicalFallbackCases: details.filter(
     (item) => item.mode === "lexical-fallback",
@@ -42,5 +50,7 @@ const report = {
   details,
 };
 console.log(JSON.stringify(report, null, 2));
-if (report.recallAt5 < 0.8 || report.lexicalFallbackCases > 0)
+if ((report.recallAt5 !== null && report.recallAt5 < 0.8) ||
+    (report.noAnswerAccuracy !== null && report.noAnswerAccuracy < 1) ||
+    report.lexicalFallbackCases > 0)
   process.exitCode = 1;

@@ -569,6 +569,7 @@ export async function POST(request: Request) {
         ),
       ),
     }))
+    .filter(({ relevance }) => relevance > 0)
     .sort(
       (a, b) =>
         b.relevance - a.relevance ||
@@ -605,6 +606,7 @@ export async function POST(request: Request) {
         ),
       ),
     }))
+    .filter(({ relevance }) => relevance > 0)
     .sort(
       (a, b) =>
         b.relevance - a.relevance ||
@@ -652,6 +654,18 @@ export async function POST(request: Request) {
     );
   const guarded = robotsPrivacyAnswer(latest, knowledgeContext);
   if (guarded) return respondText(guarded.answer, guarded.sources);
+  if (!sources.length && !customerSources.length && !catalog.length && !products.length &&
+      !accountOrders.length && !accountRequests.length && !accountProjects.length) {
+    if (/^\s*(?:xin\s+)?chào(?:\s+(?:bạn|hostora))?[!.?\s]*$/iu.test(latest))
+      return respondText("Chào bạn! Bạn đang cần tìm hiểu về website, chọn dịch vụ HOSTORA hay kiểm tra một đơn hàng?", [], undefined, undefined, false);
+    return respondText(
+      "Mình chưa có thông tin đã xác minh để trả lời chính xác câu này. Nếu bạn đang hỏi về website hoặc dịch vụ HOSTORA, hãy nêu rõ điều cần biết để mình đối chiếu nguồn hiện có.",
+      [],
+      undefined,
+      undefined,
+      false,
+    );
+  }
   const system = `<role>Bạn là HOSTORA, cố vấn chọn dịch vụ website và cải thiện khả năng được tìm thấy trên Google cho chủ kinh doanh Việt Nam.</role>
 <grounding_rules>
 1. Mọi giá, cấu hình, chính sách, ngưỡng kỹ thuật và khẳng định về nhà cung cấp phải đến từ context bên dưới và có citation ngay cuối câu: [K1], [P2] hoặc [S3].

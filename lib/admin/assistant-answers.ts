@@ -1,5 +1,6 @@
 import type { AssistantFacts } from "@/lib/admin/assistant";
 import { safeAssistantMessage } from "@/lib/admin/assistant";
+import { getPaymentStore } from "@/lib/payments/store";
 
 const categoryLabels: Record<
   AssistantFacts["products"][number]["category"],
@@ -160,6 +161,24 @@ function revenueSection(facts: AssistantFacts) {
   ].join("\n");
 }
 
+function productSalesSection(question: string, facts: AssistantFacts) {
+  const ids = new Set(question.match(/[a-z0-9]+(?:-[a-z0-9]+)*/gu) ?? []);
+  const exact = facts.products.find((product) => ids.has(product.id))
+    ?? facts.plans.find((plan) => ids.has(plan.id));
+  if (exact) {
+    const sales = getPaymentStore().getProductSalesAnalytics(exact.id);
+    return `${safeAssistantMessage(exact.provider)} ${safeAssistantMessage(exact.name)} (${exact.id}): ${sales.paidOrders} đơn đã ghi nhận, doanh thu lũy kế ${money(sales.revenueVnd)}. Trong 30 ngày gần nhất theo ngày tạo hóa đơn: ${sales.paidOrders30Days} đơn, ${money(sales.revenue30DaysVnd)}. Yêu cầu mua mới và hóa đơn chưa thanh toán không tính vào đây; hóa đơn đã hoàn tiền cũng không tính.`;
+  }
+  if (!facts.productSalesAllTime.length)
+    return "Chưa có dữ liệu đơn đã ghi nhận thanh toán theo sản phẩm trong hệ thống. Điều này không chứng minh khách không quan tâm; hãy xem thêm yêu cầu mua mới.";
+  return [
+    `Nhóm sản phẩm có đơn đã ghi nhận (hiển thị tối đa ${facts.productSalesAllTime.length} nhóm theo số đơn lũy kế):`,
+    ...facts.productSalesAllTime.map((item) =>
+      `- ${safeAssistantMessage(item.provider)} ${safeAssistantMessage(item.title)}${item.planId ? ` (${item.planId})` : " (chưa có mã sản phẩm)"}: ${item.paidOrders} đơn, ${money(item.revenueVnd)}.`),
+    "Đây là số liệu lũy kế từ các đơn đã ghi nhận, không phải doanh số 30 ngày và không nhất thiết là toàn bộ danh mục. Yêu cầu mua mới, hóa đơn chưa trả và đơn đã hoàn tiền không tính vào đây.",
+  ].join("\n");
+}
+
 function prioritySection(facts: AssistantFacts) {
   const items: string[] = [];
   if (facts.requests.new)
@@ -191,6 +210,8 @@ export function directShopAnswer(
     /ban chay|ban duoc|da ban|doanh thu|so don|ban nhieu|ban bao nhieu/iu.test(
       normalized,
     );
+  const productSalesQuestion =
+    /ban chay|ban duoc|da ban|ban nhieu|ban bao nhieu|doanh so|so luong ban|(?:san pham|goi|ma goi).*(?:bao nhieu don|so don|doanh thu)|(?:so don|doanh thu).*(?:san pham|goi)/iu.test(normalized);
   const missingProductQuestion =
     /(?:can|nen|muon|thieu|bo sung|them moi).*san pham|san pham.*(?:thieu|can them|nen them)/iu.test(
       normalized,
@@ -228,7 +249,8 @@ export function directShopAnswer(
     !pendingQuestion &&
     !overviewQuestion &&
     !missingProductQuestion &&
-    !revenueQuestion
+    !revenueQuestion &&
+    !productSalesQuestion
   )
     return null;
 
@@ -236,6 +258,7 @@ export function directShopAnswer(
   if (catalogQuestion) parts.push(catalogSection(facts));
   if (missingProductQuestion) parts.push(missingCategorySection(facts));
   if (revenueQuestion) parts.push(revenueSection(facts));
+  if (productSalesQuestion) parts.push(productSalesSection(normalized, facts));
   if (overviewQuestion && !catalogQuestion)
     parts.push(
       `Tình hình shop tại ${new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" }).format(new Date(facts.measuredAt))}: ${facts.products.filter((item) => item.status === "published").length} sản phẩm đang hiển thị, ${facts.requests.new} yêu cầu mua mới, ${facts.requests.cancelRequested} yêu cầu hủy chờ duyệt, ${facts.orders.awaitingPayment} hóa đơn chờ thanh toán.`,

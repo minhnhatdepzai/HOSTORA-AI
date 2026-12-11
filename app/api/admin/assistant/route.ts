@@ -2,6 +2,7 @@ import { z } from "zod";
 import { hostingCatalog } from "@/data/hosting-catalog";
 import adminAssistantPrompt from "@/data/admin-assistant-prompt.json";
 import { directShopAnswer } from "@/lib/admin/assistant-answers";
+import { actionDescription } from "@/lib/admin/assistant-presentation";
 import {
   adminAssistantFacts,
   proposedCancellationAction,
@@ -184,6 +185,10 @@ function directBatchActions(message: string) {
   return actions;
 }
 
+function preparedSummary(actions: readonly NonNullable<ReturnType<typeof directClauseAction>>[]) {
+  return `Đã chuẩn bị ${actions.length} thao tác theo thứ tự:\n${actions.map((action, index) => `${index + 1}. ${actionDescription(action)}`).join("\n")}\nHãy kiểm tra bản xem trước rồi xác nhận.`;
+}
+
 function splitCommandClauses(message: string) {
   return message.split(/\s*(?:;|\n|,|\s+và\s+|\s+rồi\s+|\s+sau đó\s+)\s*/iu).filter(Boolean);
 }
@@ -269,17 +274,10 @@ export async function POST(request: Request) {
     (/(?:duyệt|chấp nhận|xác nhận|đồng ý|từ chối|bác|không\s+duyệt|không\s+chấp nhận)\s+(?:yêu cầu\s+)?hủy/iu.test(latest) &&
       /HSR-[A-F0-9]{10}/iu.test(latest));
   const priceAnswer = directPriceAnswer(latest, facts);
-  if (priceAnswer && !hasCommand)
-    return noStoreJson({
-      answer: priceAnswer,
-      facts,
-      action: null,
-      actionToken: null,
-    });
   const shopAnswer = directShopAnswer(latest, facts);
-  if (shopAnswer && !hasCommand)
+  if ((priceAnswer || shopAnswer) && !hasCommand)
     return noStoreJson({
-      answer: shopAnswer,
+      answer: [priceAnswer, shopAnswer].filter(Boolean).join("\n\n"),
       facts,
       prepared: [],
       autoEligible: false,
@@ -327,7 +325,7 @@ export async function POST(request: Request) {
       token: signAssistantAction(action, adminSessionToken(request)),
     }));
     return noStoreJson({
-      answer: `Đã chuẩn bị ${prepared.length} thao tác theo đúng thứ tự. Hãy kiểm tra bản xem trước rồi xác nhận.${shopAnswer ? `\n\n${shopAnswer}` : ""}`,
+      answer: `${preparedSummary(directBatch)}${shopAnswer ? `\n\n${shopAnswer}` : ""}`,
       facts,
       prepared,
       autoEligible: true,
@@ -465,7 +463,7 @@ export async function POST(request: Request) {
       ? `Doanh thu 30 ngày: ${facts.revenue30DaysVnd.toLocaleString("vi-VN")} ₫; ${facts.paidOrders30Days} đơn đã trả; ${facts.requests.new} yêu cầu chờ báo giá.\n`
       : "";
     const answer = prepared.length
-      ? `${figures}${priceAnswer ? `${priceAnswer}\n` : ""}Đã chuẩn bị ${prepared.length} thao tác theo thứ tự bạn yêu cầu.${unprepared ? ` ${unprepared} thao tác chưa đủ điều kiện, hãy nêu lại riêng.` : ""}`
+      ? `${figures}${priceAnswer ? `${priceAnswer}\n` : ""}${preparedSummary(prepared.map((item) => item.action))}${unprepared ? ` ${unprepared} thao tác chưa đủ điều kiện, hãy nêu lại riêng.` : ""}`
       : plan.actions.length || hasCommand
         ? "Mình chưa chuẩn bị được thao tác. Hãy nêu rõ mã gói/sản phẩm hoặc mã HSR, số lượng (nếu đổi kho) và hành động cần làm."
         : plan.answer;

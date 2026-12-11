@@ -300,11 +300,14 @@ describe("trợ lý quản trị local", () => {
       messages: [{ role: "user", content: `Thêm 2 suất vào hostinger-single; thêm 3 suất vào hostinger-premium; xuất bản ${productId}` }],
     }));
     expect(response.status).toBe(200);
-    const body = await response.json() as { autoEligible: boolean; prepared: Array<{ action: { kind: string } }> };
+    const body = await response.json() as { answer: string; autoEligible: boolean; prepared: Array<{ action: { kind: string } }> };
     expect(body.autoEligible).toBe(true);
     expect(body.prepared.map((item) => item.action.kind)).toEqual([
       "inventory_add", "inventory_add", "catalog_status",
     ]);
+    expect(body.answer).toContain(`1. Hostinger Đơn · ${beforeSingle} → ${beforeSingle + 2} suất`);
+    expect(body.answer).toContain(`2. Hostinger Premium · ${beforePremium} → ${beforePremium + 3} suất`);
+    expect(body.answer).toContain(`3. Xuất bản sản phẩm ${productId}`);
     expect(store.getPlanInventory("hostinger-single")!.quantity).toBe(beforeSingle);
     expect(store.getPlanInventory("hostinger-premium")!.quantity).toBe(beforePremium);
     expect(getCatalogStore().getProduct(productId)?.status).toBe("draft");
@@ -706,27 +709,31 @@ describe("trợ lý quản trị local", () => {
     expect(facts.pendingRequests.map((item) => item.id)).toContain(pending.id);
   });
 
-  it("đưa số đơn đã trả và doanh thu theo sản phẩm vào ngữ cảnh AI local", async () => {
+  it("trả số đơn và doanh thu theo mã sản phẩm từ SQLite mà không hỏi model", async () => {
     const store = getPaymentStore();
+    const before = store.getProductSalesAnalytics("hostinger-premium");
     const invoice = store.createInvoice({
       productId: "hostinger-premium", title: "Premium", partnerProvider: "Hostinger",
       saleType: "partner_service", amountVnd: 1_867_200,
     });
     store.markPaid(invoice.id, "demo", "assistant-product-sales-test", invoice.amountVnd, "vnd");
-    const mock = ollamaAnswer({ answer: "Hostinger Premium có một đơn đã ghi nhận.", actions: [] });
+    const mock = vi.fn();
+    vi.stubGlobal("fetch", mock);
     const response = await askAssistant(request("/api/admin/assistant", {
       messages: [{ role: "user", content: "Sản phẩm hostinger-premium bán được bao nhiêu đơn?" }],
     }));
     expect(response.status).toBe(200);
-    expect((await response.clone().json() as { answer: string }).answer).toBe("Hostinger Premium có một đơn đã ghi nhận.");
-    const sent = JSON.parse(mock.mock.calls[0][1].body as string) as {
-      messages: Array<{ content: string }>;
-    };
-    const context = JSON.parse(sent.messages[1].content) as {
-      facts: { productSalesAllTime: Array<{ planId: string; paidOrders: number; revenueVnd: number }> };
-    };
-    expect(context.facts.productSalesAllTime).toContainEqual(expect.objectContaining({
-      planId: "hostinger-premium", paidOrders: 1, revenueVnd: 1_867_200,
+    const after = store.getProductSalesAnalytics("hostinger-premium");
+    expect(after.paidOrders).toBe(before.paidOrders + 1);
+    expect(after.revenueVnd).toBe(before.revenueVnd + 1_867_200);
+    const answer = (await response.json() as { answer: string }).answer;
+    expect(answer).toContain(`hostinger-premium): ${after.paidOrders} đơn đã ghi nhận`);
+    expect(answer).toContain(`${after.revenueVnd.toLocaleString("vi-VN")} ₫`);
+    expect(answer).toContain("30 ngày gần nhất");
+    const overview = await askAssistant(request("/api/admin/assistant", {
+      messages: [{ role: "user", content: "Sản phẩm nào bán chạy? Cho số đơn và doanh thu từng sản phẩm." }],
     }));
+    expect((await overview.json() as { answer: string }).answer).toContain("hostinger-premium");
+    expect(mock).not.toHaveBeenCalled();
   });
 });

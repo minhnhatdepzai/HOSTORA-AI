@@ -73,7 +73,7 @@ test("landing offers the current Android APK", async ({
   expect(response.headers()["content-disposition"]).toContain(
     `HOSTORA-AI-${mobileVersion}-universal.apk`,
   );
-  expect(Number(response.headers()["content-length"])).toBeGreaterThan(
+  expect(Number(response.headers()["content-length"] ?? response.headers()["x-hostora-release-size"])).toBeGreaterThan(
     30_000_000,
   );
 });

@@ -968,6 +968,28 @@ export class PaymentStore {
     return (this.db.prepare("SELECT * FROM invoices ORDER BY created_at DESC").all() as InvoiceRow[]).map(toInvoice);
   }
 
+  getProductSalesAnalytics(productId: string, now = new Date()) {
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    start.setUTCDate(start.getUTCDate() - 29);
+    const row = this.db.prepare(`
+      SELECT COUNT(*) AS paid_orders,
+        COALESCE(SUM(amount_vnd), 0) AS revenue_vnd,
+        COALESCE(SUM(CASE WHEN substr(created_at, 1, 10) >= ? THEN 1 ELSE 0 END), 0) AS paid_orders_30_days,
+        COALESCE(SUM(CASE WHEN substr(created_at, 1, 10) >= ? THEN amount_vnd ELSE 0 END), 0) AS revenue_30_days_vnd
+      FROM invoices
+      WHERE product_id = ? AND status IN ('paid', 'refund_requested', 'refund_pending')
+    `).get(start.toISOString().slice(0, 10), start.toISOString().slice(0, 10), productId) as {
+      paid_orders: number; revenue_vnd: number;
+      paid_orders_30_days: number; revenue_30_days_vnd: number;
+    };
+    return {
+      paidOrders: row.paid_orders,
+      revenueVnd: row.revenue_vnd,
+      paidOrders30Days: row.paid_orders_30_days,
+      revenue30DaysVnd: row.revenue_30_days_vnd,
+    };
+  }
+
   getRevenueAnalytics(now = new Date()): RevenueAnalytics {
     const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
     const dateKey = (offset: number) => {

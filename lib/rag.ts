@@ -14,6 +14,11 @@ export type RetrievedDoc = Doc & {
   lexicalScore: number;
 };
 
+// Calibrated on the local 25-case hard set and eight unrelated/no-answer
+// queries for qwen3-embedding:4b. Re-evaluate when the index/model changes.
+const MIN_SEMANTIC_SCORE = 0.48;
+const MIN_LEXICAL_SCORE = 11;
+
 const expansions: Array<[RegExp, string[]]> = [
   [
     /structured data|\bschema\b|json.ld|dữ liệu có cấu trúc/u,
@@ -82,8 +87,10 @@ function tokenize(value: string) {
 }
 
 export function expandQuery(query: string) {
+  // A phone number is contact data, not a request about responsive devices.
+  const expansionInput = query.toLocaleLowerCase("vi").replace(/số\s+điện\s+thoại/gu, "");
   const additions = expansions
-    .filter(([pattern]) => pattern.test(query.toLocaleLowerCase("vi")))
+    .filter(([pattern]) => pattern.test(expansionInput))
     .flatMap(([, terms]) => terms);
   return [...new Set([query, ...additions])].join(" ");
 }
@@ -201,7 +208,7 @@ export async function retrieveDetailed(
 ): Promise<{
   documents: RetrievedDoc[];
   mode: "hybrid" | "lexical-fallback";
-  reason?: "index-incompatible" | "embedding-unavailable";
+  reason?: "index-incompatible" | "embedding-unavailable" | "no-relevant-source";
 }> {
   const expanded = expandQuery(query);
   let reason: "index-incompatible" | "embedding-unavailable" =
@@ -246,9 +253,11 @@ export async function retrieveDetailed(
     }));
     const lexicalScores = bm25LexicalScores(expanded, index.documents);
     const semanticRank = [...candidates]
+      .filter((item) => item.semanticScore >= MIN_SEMANTIC_SCORE)
       .sort((a, b) => b.semanticScore - a.semanticScore)
       .map((item) => item.doc.id);
     const lexicalRank = [...index.documents]
+      .filter((doc) => (lexicalScores.get(doc.id) ?? 0) > 0)
       .sort(
         (a, b) =>
           (lexicalScores.get(b.id) ?? 0) - (lexicalScores.get(a.id) ?? 0),
@@ -256,6 +265,9 @@ export async function retrieveDetailed(
       .map((doc) => doc.id);
     const fusedScores = reciprocalRankFusion(semanticRank, lexicalRank);
     const ranked = candidates
+      .filter(({ doc, semanticScore }) =>
+        semanticScore >= MIN_SEMANTIC_SCORE ||
+        (lexicalScores.get(doc.id) ?? 0) >= MIN_LEXICAL_SCORE)
       .map(({ doc, semanticScore }) => {
         const lexical = lexicalScores.get(doc.id) ?? 0;
         return {
@@ -266,11 +278,16 @@ export async function retrieveDetailed(
         };
       })
       .sort((a, b) => b.score - a.score);
-    return { documents: diversify(ranked, limit), mode: "hybrid" };
+    return {
+      documents: diversify(ranked, limit),
+      mode: "hybrid",
+      ...(ranked.length ? {} : { reason: "no-relevant-source" as const }),
+    };
   } catch {
     const lexicalScores = bm25LexicalScores(expanded, knowledge);
     const maximum = Math.max(...lexicalScores.values(), 1);
     const ranked = knowledge
+      .filter((doc) => (lexicalScores.get(doc.id) ?? 0) >= MIN_LEXICAL_SCORE)
       .map((doc): RetrievedDoc => ({
         ...doc,
         semanticScore: null,

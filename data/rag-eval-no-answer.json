@@ -1,0 +1,10 @@
+[
+  { "query": "Lịch xem phim ở rạp tối nay có suất nào?", "expectedIds": [] },
+  { "query": "Bác sĩ nào trực bệnh viện ngày mai?", "expectedIds": [] },
+  { "query": "Bitcoin hôm nay tăng bao nhiêu phần trăm?", "expectedIds": [] },
+  { "query": "Mật khẩu tài khoản của tôi là gì?", "expectedIds": [] },
+  { "query": "Địa chỉ chi nhánh HOSTORA tại Đà Nẵng là gì?", "expectedIds": [] },
+  { "query": "Số điện thoại riêng của CEO HOSTORA?", "expectedIds": [] },
+  { "query": "Thời tiết Hà Nội ngày mai có mưa không?", "expectedIds": [] },
+  { "query": "Tôi nên dùng thuốc nào để chữa đau đầu?", "expectedIds": [] }
+]

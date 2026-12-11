@@ -12,6 +12,11 @@ describe("RAG query expansion", () => {
   it("does not invent expansions for an unrelated query", () => {
     expect(expandQuery("DNS là gì")).toBe("DNS là gì");
   });
+
+  it("does not treat a contact phone number as a responsive device", () => {
+    expect(expandQuery("Số điện thoại riêng của CEO HOSTORA?")).not.toContain("responsive images");
+    expect(expandQuery("Website hiển thị trên điện thoại ra sao?")).toContain("responsive images");
+  });
 });
 
 describe("RAG deep hybrid ranking", () => {

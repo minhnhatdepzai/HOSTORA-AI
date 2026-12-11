@@ -67,6 +67,14 @@ test("admin hỏi doanh thu và nhận số liệu ghi nhận thật", async ({
   });
 });
 
+test("admin xem số đơn và doanh thu theo từng sản phẩm không cần model", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium-desktop", "Một lượt kiểm dữ liệu cách ly là đủ");
+  await page.goto(`${appUrl}/admin/assistant`);
+  await page.getByRole("button", { name: "Sản phẩm nào đã bán được bao nhiêu đơn?" }).click();
+  await expect(page.getByText(/Nhóm sản phẩm có đơn đã ghi nhận|Chưa có dữ liệu đơn đã ghi nhận/)).toBeVisible();
+  await expect(page.locator("p[role='alert']")).toHaveCount(0);
+});
+
 test("câu hỏi thiếu sản phẩm vẫn nhận câu trả lời phân tích", async ({
   page,
 }, testInfo) => {

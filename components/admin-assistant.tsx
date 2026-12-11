@@ -32,6 +32,7 @@ type Message = {
 const historyKey = "hostora:admin-assistant-history";
 const prompts = [
   "Doanh thu và số đơn 30 ngày qua thế nào?",
+  "Sản phẩm nào đã bán được bao nhiêu đơn?",
   "Hôm nay cần cải thiện gì trong shop?",
   "Danh mục còn thiếu nhóm sản phẩm nào?",
   "Yêu cầu mua nào đang chờ lên đơn?",

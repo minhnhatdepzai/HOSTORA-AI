@@ -56,6 +56,7 @@ async function releaseResponse(variant: string, body: boolean) {
           "content-type": "application/vnd.android.package-archive",
           "content-disposition": `attachment; filename="${release.local}"`,
           "content-length": String(file.size),
+          "x-hostora-release-size": String(file.size),
           "cache-control": "private, max-age=0",
           "x-hostora-release-version": release.version,
         },

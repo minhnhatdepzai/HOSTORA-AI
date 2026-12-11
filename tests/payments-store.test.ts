@@ -758,6 +758,13 @@ describe("sổ đơn hàng HOSTORA", () => {
       paidOrders: 2,
       sharePercent: 100,
     });
+    expect(store.getProductSalesAnalytics("hostinger-premium")).toMatchObject({
+      paidOrders: 2,
+      revenueVnd: 3_734_400,
+      paidOrders30Days: 2,
+      revenue30DaysVnd: 3_734_400,
+    });
+    expect(store.getProductSalesAnalytics("not-in-catalog").paidOrders).toBe(0);
     store.close();
   });
 
