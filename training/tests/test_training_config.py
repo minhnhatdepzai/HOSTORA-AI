@@ -48,3 +48,21 @@ def test_deep_configs_are_distinct_candidates_with_larger_context():
     assert studio["output_dir"] == "output-studio-v2"
     assert studio["max_length"] >= chatbot["max_length"]
     assert studio["lora_rank"] >= chatbot["lora_rank"]
+
+
+def test_admin_v5_uses_pinned_base_and_measured_batch():
+    config = load_config(ROOT / "configs/admin-assistant-v5.json")
+    assert config["base_revision"] == "3764fa359b9082ea5a1e4a5e3ac3aaf6e9671636"
+    assert config["quantization"] == "bf16"
+    assert config["per_device_train_batch_size"] == 8
+    assert config["max_length"] == 8192
+
+
+def test_admin_v6_uses_pinned_9b_qlora_without_overwriting_v5():
+    current = load_config(ROOT / "configs/admin-assistant-v5.json")
+    candidate = load_config(ROOT / "configs/admin-assistant-v6-9b.json")
+    assert candidate["base_model"] == "unsloth/Qwen3.5-9B"
+    assert candidate["base_revision"] == "005429cee5cb648998cf2b70eebdd83175989c9a"
+    assert candidate["quantization"] == "nf4"
+    assert candidate["output_dir"] != current["output_dir"]
+    assert candidate["holdout_file"] == current["holdout_file"]

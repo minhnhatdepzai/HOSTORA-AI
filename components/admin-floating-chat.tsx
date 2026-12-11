@@ -244,14 +244,13 @@ export function AdminFloatingChat() {
     const bounds =
       element.closest("[data-chat-shell]")?.getBoundingClientRect() ??
       element.getBoundingClientRect();
-    const position = positions[mode] ?? { x: bounds.left, y: bounds.top };
     drag.current = {
       mode,
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      startX: position.x,
-      startY: position.y,
+      startX: bounds.left,
+      startY: bounds.top,
       moved: false,
     };
     element.setPointerCapture(event.pointerId);
@@ -293,9 +292,12 @@ export function AdminFloatingChat() {
     const offset = offsets[event.key];
     if (!offset) return;
     event.preventDefault();
-    const current =
-      positions[mode] ??
-      (mode === "closed"
+    const bounds = event.currentTarget
+      .closest("[data-chat-shell]")
+      ?.getBoundingClientRect();
+    const current = bounds
+      ? { x: bounds.left, y: bounds.top }
+      : positions[mode] ?? (mode === "closed"
         ? defaultClosed()
         : inViewport({ x: gap, y: gap }, "open"));
     setPosition(mode, { x: current.x + offset.x, y: current.y + offset.y });
@@ -425,7 +427,12 @@ export function AdminFloatingChat() {
   const mode = open ? "open" : "closed";
   const position = positions[mode];
   const style = position
-    ? { left: position.x, top: position.y }
+    ? open
+      ? {
+          left: `clamp(${gap}px, ${position.x}px, max(${gap}px, calc(100dvw - ${panelWidth + gap}px)))`,
+          top: `clamp(${gap}px, ${position.y}px, max(${gap}px, calc(100dvh - ${panelHeight + gap}px)))`,
+        }
+      : { left: position.x, top: position.y }
     : { right: 20, bottom: 20 };
 
   return (

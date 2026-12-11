@@ -53,10 +53,12 @@ test("hộp chat nổi kéo được và giữ vị trí ở desktop/mobile", as
   await moveHandle.press(
     testInfo.project.name === "chromium-mobile" ? "ArrowUp" : "ArrowLeft",
   );
-  const movedWithKeyboard = await panel.boundingBox();
-  if (testInfo.project.name === "chromium-mobile")
-    expect(movedWithKeyboard!.y).toBeLessThan(box!.y);
-  else expect(movedWithKeyboard!.x).toBeLessThan(box!.x);
+  await expect.poll(async () => {
+    const movedWithKeyboard = await panel.boundingBox();
+    return testInfo.project.name === "chromium-mobile"
+      ? movedWithKeyboard!.y
+      : movedWithKeyboard!.x;
+  }).toBeLessThan(testInfo.project.name === "chromium-mobile" ? box!.y : box!.x);
   await page.screenshot({
     path: `output/playwright/admin-floating-chat-${testInfo.project.name}.png`,
   });

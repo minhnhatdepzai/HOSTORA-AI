@@ -99,6 +99,52 @@ Adapter, checkpoint, GGUF, manifest và báo cáo nằm trong
 `training/output-admin-assistant-v4/` và `training/runs/admin-assistant-v4/`
 (Git ignore); phần trọng số FP16 trung gian có thể tái tạo từ adapter và base.
 
+V5 tăng dữ liệu tổng hợp lên 736 ca, trong đó có snapshot nhiều sản phẩm và
+yêu cầu chờ, giữ nguyên 38 ca holdout v4 (cùng SHA-256) và thêm 8 ca challenge
+mới. Base `unsloth/Qwen3.5-4B` được pin ở revision
+`3764fa359b9082ea5a1e4a5e3ac3aaf6e9671636`, LoRA BF16 rank 32,
+batch 8, 3 epoch và ngữ cảnh train tối đa 8K. Dùng
+`train_lora.py --config training/configs/admin-assistant-v5.json --probe-steps 2`
+để đo VRAM trước khi train; probe không lưu adapter. Bản 9B BF16 cần khoảng
+18 GiB trọng số mới trong cache và khoảng 18 GiB nữa khi merge để xuất GGUF,
+vượt dung lượng trống an toàn tại thời điểm khởi chạy v5. Mức dùng VRAM đo được
+phải ghi từ run thực tế, không suy ra từ batch hoặc `max_length`.
+
+V5 chạy bằng `training/run_admin_assistant_finetune.py --variant v5`. Preflight
+yêu cầu ít nhất 22 GiB trống và baseline 9B trên đúng hash holdout. Pipeline
+chấm candidate trên holdout, challenge v5 và chấm 9B trên cùng challenge trước
+khi ghi `promotion.json`. `review_admin_assistant_v5.py` chỉ cho trạng thái
+`review_ready` khi schema, thao tác, ý trả lời, giới hạn an toàn và độ trễ qua
+các cổng so sánh; trạng thái này vẫn không tự đổi model đang phục vụ.
+Run v5 hoàn tất 276 bước, loss 0,1583, PyTorch reserved tối đa 11,65 GiB và
+GPU tổng dùng cao nhất lấy mẫu 13.275 MiB. Trên holdout cũ, v5 đúng 36/38
+thao tác và 37/38 ý trả lời so với 9B gốc 28/38 và 37/38. Trên challenge mới,
+v5 đúng 7/8 thao tác nhưng chỉ 4/8 ý trả lời so với 9B gốc 5/8 và 6/8.
+Vì vậy `promotion.json` ghi `candidate_rejected`, runtime vẫn dùng 9B gốc.
+Chi tiết hash và phép đo nằm ở `training/reports/admin-assistant-v5-2026-12-11.json`.
+
+V6 thử 9B QLoRA NF4 trên đúng dữ liệu tổng hợp v5, giữ holdout/challenge và
+runtime 9B gốc làm baseline. Base `unsloth/Qwen3.5-9B` được pin ở revision
+`005429cee5cb648998cf2b70eebdd83175989c9a`; adapter và output nằm riêng
+trong `output-admin-assistant-v6-9b/`. Probe hai bước ở batch 4/8/12 đo đỉnh
+GPU tổng lần lượt 11.628/12.649/14.302 MiB trên GPU 16.311 MiB. Cấu hình
+train là batch 12, accumulation 1, rank 32, hai epoch, tối đa 8K token.
+PyTorch reserved của probe batch 12 là 12,87 GiB. Các phép đo này chỉ xác nhận
+khả năng chạy probe; chưa phải kết quả chất lượng của checkpoint hoàn chỉnh.
+
+```bash
+HF_HUB_OFFLINE=1 training/.venv/bin/python training/train_lora.py \
+  --config training/configs/admin-assistant-v6-9b.json --probe-steps 2
+HF_HUB_OFFLINE=1 training/.venv/bin/python training/run_admin_assistant_finetune.py \
+  --variant v6-9b
+```
+
+Pipeline v6 chỉ chạy khi baseline 9B cùng SHA-256 của holdout đã có trong
+`runs/admin-assistant-v6-9b/baseline-9b.json`. Export nạp lại adapter bằng
+đúng snapshot base đã pin, rồi tạo Modelfile trong thư mục run theo đường dẫn
+GGUF thực tế. Đánh giá model-only trên cả holdout và challenge, không tự đổi
+model ở route admin.
+
 Pipeline tự giải phóng model Ollama khỏi GPU trước khi train, rồi xuất Q8,
 import và chấm candidate trên cùng holdout. `promotion.json` không tự đổi model
 đang phục vụ. Chỉ chọn `OLLAMA_ADMIN_ASSISTANT_MODEL` sau khi đối chiếu lỗi,

@@ -140,6 +140,50 @@ function directInventoryCommand(message: string) {
   return null;
 }
 
+function directInvoiceId(message: string) {
+  const trimmed = message.trim();
+  const match = /^(?:(?:lập|tạo|làm|xuất)\s+hóa đơn|(?:lên|tạo)\s+đơn)\s+(?:từ\s+)?(?:yêu cầu mua\s+|yêu cầu\s+|mã\s+)?(HSR-[A-F0-9]{10})$/iu.exec(trimmed);
+  return match?.[1].toUpperCase() ?? null;
+}
+
+function directClauseAction(clause: string) {
+  const inventory = directInventoryCommand(clause);
+  if (inventory) return inventory;
+  const invoiceId = directInvoiceId(clause);
+  if (invoiceId) return proposedInvoiceAction(invoiceId);
+  const catalog = /^(xuất bản|đăng bán|mở bán|lưu trữ|ẩn|ngừng bán)\s+(?:sản phẩm\s+)?([a-z0-9-]+)$/iu.exec(clause.trim());
+  if (catalog)
+    return proposedCatalogStatusAction(
+      catalog[2],
+      /^(?:xuất bản|đăng bán|mở bán)$/iu.test(catalog[1]) ? "published" : "archived",
+    );
+  const draft = /^(?:đưa|chuyển)\s+(?:sản phẩm\s+)?([a-z0-9-]+)\s+(?:về|thành)\s+(?:bản\s+)?nháp$/iu.exec(clause.trim());
+  if (draft) return proposedCatalogStatusAction(draft[1], "draft");
+  const approve = /^(?:duyệt|chấp nhận|xác nhận|đồng ý)\s+(?:yêu cầu\s+)?hủy\s+(HSR-[A-F0-9]{10})$/iu.exec(clause.trim());
+  if (approve) return proposedCancellationAction(approve[1].toUpperCase(), "approve");
+  const reject = /^(?:từ chối|bác|không\s+duyệt|không\s+chấp nhận)\s+(?:yêu cầu\s+)?hủy\s+(HSR-[A-F0-9]{10})$/iu.exec(clause.trim());
+  if (reject) return proposedCancellationAction(reject[1].toUpperCase(), "reject");
+  return null;
+}
+
+function directBatchActions(message: string) {
+  const clauses = message.split(/\s*(?:;|\n)\s*/u).filter(Boolean);
+  if (clauses.length < 2 || clauses.length > 5) return null;
+  const actions: NonNullable<ReturnType<typeof directClauseAction>>[] = [];
+  const targets = new Set<string>();
+  for (const clause of clauses) {
+    if (isAnalysisOnlyClause(clause)) return null;
+    const action = directClauseAction(clause);
+    if (!action) return null;
+    const target = "planId" in action ? action.planId
+      : "productId" in action ? action.productId : action.requestId;
+    if (targets.has(target)) return null;
+    targets.add(target);
+    actions.push(action);
+  }
+  return actions;
+}
+
 function splitCommandClauses(message: string) {
   return message.split(/\s*(?:;|\n|,|\s+và\s+|\s+rồi\s+|\s+sau đó\s+)\s*/iu).filter(Boolean);
 }
@@ -252,6 +296,43 @@ export async function POST(request: Request) {
       autoEligible: true,
       action: directInventory,
       actionToken: token,
+    });
+  }
+  const invoiceId = directInvoiceId(latest);
+  if (invoiceId) {
+    const action = proposedInvoiceAction(invoiceId);
+    if (!action || action.kind !== "create_invoice")
+      return noStoreJson({
+        answer: `Yêu cầu ${invoiceId} không còn chờ lập hóa đơn hoặc chưa có giá hợp lệ. Chưa chuẩn bị thay đổi.`,
+        facts,
+        prepared: [],
+        autoEligible: false,
+        action: null,
+        actionToken: null,
+      });
+    const token = signAssistantAction(action, adminSessionToken(request));
+    return noStoreJson({
+      answer: `Đã chuẩn bị hóa đơn từ yêu cầu ${invoiceId}. Hãy kiểm tra bản xem trước rồi xác nhận.`,
+      facts,
+      prepared: [{ action, token }],
+      autoEligible: true,
+      action,
+      actionToken: token,
+    });
+  }
+  const directBatch = directBatchActions(latest);
+  if (directBatch) {
+    const prepared = directBatch.map((action) => ({
+      action,
+      token: signAssistantAction(action, adminSessionToken(request)),
+    }));
+    return noStoreJson({
+      answer: `Đã chuẩn bị ${prepared.length} thao tác theo đúng thứ tự. Hãy kiểm tra bản xem trước rồi xác nhận.`,
+      facts,
+      prepared,
+      autoEligible: true,
+      action: null,
+      actionToken: null,
     });
   }
   let url: URL;

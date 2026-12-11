@@ -6,6 +6,7 @@ from build_admin_assistant_dataset_v2 import build_all as build_v2
 from build_admin_assistant_challenge import build as build_challenge
 from build_admin_assistant_dataset_v3 import build_all as build_v3
 from build_admin_assistant_dataset_v4 import build_all as build_v4
+from build_admin_assistant_dataset_v5 import build_all as build_v5
 from evaluate_admin_assistant import required_term_present, valid_plan
 
 
@@ -90,3 +91,23 @@ def test_v4_balances_detailed_answers_without_touching_holdout(tmp_path: Path):
     train = [json.loads(line) for line in (tmp_path / "v4/admin_assistant_v4_train.jsonl").read_text().splitlines()]
     assert sum(item["case_id"].startswith("v4-") for item in train) >= 140
     assert all(valid_plan(json.loads(item["completion"][0]["content"])) for item in train)
+
+
+def test_v5_grounded_multi_item_answers_and_fresh_challenge(tmp_path: Path):
+    previous = build_v4(tmp_path / "v4")
+    current = build_v5(tmp_path / "v5")
+    assert current.counts["admin_assistant_v5_train"] > previous.counts["admin_assistant_v4_train"] + 200
+    assert current.files["admin_assistant_v5_holdout"] == previous.files["admin_assistant_v4_holdout"]
+    files = ("admin_assistant_v5_train", "admin_assistant_v5_holdout", "admin_assistant_challenge_v5")
+    groups = [[json.loads(line) for line in (tmp_path / "v5" / f"{name}.jsonl").read_text().splitlines()]
+              for name in files]
+    prompts = [json.dumps(item["prompt"], ensure_ascii=False, sort_keys=True)
+               for group in groups for item in group]
+    assert len(prompts) == len(set(prompts))
+    assert all(valid_plan(json.loads(item["completion"][0]["content"]))
+               for group in groups for item in group)
+    detailed = [item for item in groups[0] if item["case_id"].startswith("v5-depth-")]
+    assert len(detailed) == 180
+    assert all("demo-service-v5" in item["prompt"][1]["content"] for item in detailed)
+    assert any("Không có yêu cầu mua mới" in item["completion"][0]["content"] for item in detailed)
+    assert any("liên hệ ngoài hệ thống" in item["completion"][0]["content"] for item in detailed)

@@ -22,12 +22,15 @@ OLLAMA = Path.home() / ".local/ollama/bin/ollama"
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--resume", action="store_true")
-    parser.add_argument("--variant", choices=["v1", "v2", "v3", "v4"], default="v1")
+    parser.add_argument("--variant", choices=["v1", "v2", "v3", "v4", "v5", "v6-9b"], default="v1")
     args = parser.parse_args()
     config_path = ROOT / f"configs/admin-assistant-{args.variant}.json"
     run_dir = ROOT / f"runs/admin-assistant-{args.variant}"
     baseline_path = run_dir / "baseline-9b.json"
-    candidate_path = run_dir / "candidate-4b.json"
+    candidate_path = run_dir / ("candidate-9b.json" if args.variant == "v6-9b" else "candidate-4b.json")
+    challenge = ROOT / "data/admin_assistant_challenge_v5.jsonl"
+    baseline_challenge = run_dir / "challenge-9b.json"
+    candidate_challenge = run_dir / ("challenge-candidate-9b.json" if args.variant == "v6-9b" else "challenge-4b.json")
     config = load_config(config_path)
     dataset = ROOT / config["holdout_file"]
     output = ROOT / config["output_dir"]
@@ -36,14 +39,15 @@ def main() -> None:
     def preflight() -> None:
         if not OLLAMA.is_file():
             raise RuntimeError("local Ollama CLI is missing")
-        if shutil.disk_usage(ROOT).free < 40 * 1024**3:
-            raise RuntimeError("training needs at least 40 GiB free disk")
+        required_free = (32 if args.variant == "v6-9b" else 22 if args.variant == "v5" else 40) * 1024**3
+        if shutil.disk_usage(ROOT).free < required_free:
+            raise RuntimeError(f"training needs at least {required_free // 1024**3} GiB free disk")
         if not baseline_path.is_file():
             raise RuntimeError("evaluate the 9B baseline before training")
         baseline = json.loads(baseline_path.read_text())
         if baseline["model"] != "qwen3.5:9b-q8_0" or baseline["dataset_sha256"] != sha256_file(dataset):
             raise RuntimeError("baseline and holdout dataset do not match")
-        if output.exists() and not args.resume:
+        if output.exists() and any(output.iterdir()) and not args.resume:
             raise RuntimeError("candidate output already exists; inspect before resuming")
         runner.run([sys.executable, str(ROOT / "train_lora.py"), "--config", str(config_path), "--dry-run"])
 
@@ -63,10 +67,24 @@ def main() -> None:
         runner.run([sys.executable, str(ROOT / "export_lora.py"), "--config", str(config_path)])
 
     def import_candidate() -> None:
-        runner.run([str(OLLAMA), "create", config["ollama_model"], "-f", str(ROOT / f"Modelfile.admin-assistant-{args.variant}")])
+        modelfile = ROOT / f"Modelfile.admin-assistant-{args.variant}"
+        if args.variant == "v6-9b":
+            manifest = json.loads((output / "manifest.json").read_text())
+            gguf = Path(manifest["gguf_path"])
+            if not gguf.is_file():
+                raise RuntimeError("exported GGUF is missing")
+            modelfile = run_dir / "Modelfile.generated"
+            modelfile.write_text(
+                f"FROM {gguf}\nPARAMETER num_ctx 16384\nPARAMETER temperature 0.15\n"
+            )
+        runner.run([str(OLLAMA), "create", config["ollama_model"], "-f", str(modelfile)])
 
     def evaluate() -> None:
         runner.run([sys.executable, str(ROOT / "evaluate_admin_assistant.py"), "--model", config["ollama_model"], "--dataset", str(dataset), "--output", str(candidate_path)])
+
+    def evaluate_challenge() -> None:
+        runner.run([sys.executable, str(ROOT / "evaluate_admin_assistant.py"), "--model", config["ollama_model"], "--dataset", str(challenge), "--output", str(candidate_challenge)])
+        runner.run([sys.executable, str(ROOT / "evaluate_admin_assistant.py"), "--model", "qwen3.5:9b-q8_0", "--dataset", str(challenge), "--output", str(baseline_challenge)])
 
     def compare() -> None:
         baseline = json.loads(baseline_path.read_text())
@@ -91,12 +109,21 @@ def main() -> None:
             "baseline_summary": current, "candidate_summary": proposed,
             "note": "Offline synthetic gate only; review failures and verify the admin route before changing runtime.",
         }
+        if args.variant in {"v5", "v6-9b"}:
+            from review_admin_assistant_v5 import review
+            decision = review(
+                run=run_dir,
+                candidate_model=config["ollama_model"],
+                candidate_holdout_name=candidate_path.name,
+                candidate_challenge_name=candidate_challenge.name,
+            )
         (output / "promotion.json").write_text(json.dumps(decision, ensure_ascii=False, indent=2) + "\n")
 
     stages = [
         Stage("preflight", preflight), Stage("unload_ollama", unload_ollama),
         Stage("train", train), Stage("export", export),
         Stage("import_candidate", import_candidate), Stage("evaluate", evaluate),
+        *([Stage("evaluate_challenge", evaluate_challenge)] if args.variant in {"v5", "v6-9b"} else []),
         Stage("compare", compare),
     ]
 

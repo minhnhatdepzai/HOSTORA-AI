@@ -22,8 +22,12 @@ def load_config(path: Path) -> dict:
     if not 2 <= int(config["epochs"]) <= 8:
         raise ValueError("epochs must be between 2 and 8")
     batch_size = int(config.get("per_device_train_batch_size", 1))
-    if not 1 <= batch_size <= 4:
-        raise ValueError("per_device_train_batch_size must be between 1 and 4")
+    if not 1 <= batch_size <= 16:
+        raise ValueError("per_device_train_batch_size must be between 1 and 16")
+    if not 1 <= int(config["lora_rank"]) <= 128:
+        raise ValueError("lora_rank must be between 1 and 128")
+    if config.get("quantization", "bf16") not in {"bf16", "nf4"}:
+        raise ValueError("quantization must be bf16 or nf4")
     return config
 
 
@@ -39,6 +43,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--probe-steps", type=int, default=0,
+                        help="run a short memory probe without writing a candidate adapter")
     args = parser.parse_args()
     config = load_config(args.config)
     train_file = ROOT / config["train_file"]
@@ -49,7 +55,10 @@ def main() -> None:
     if args.dry_run:
         print(json.dumps({"ok": True, "config": config, "train": str(train_file)}))
         return
-    validate_output_target(output)
+    if args.probe_steps < 0 or args.probe_steps > 10:
+        raise ValueError("probe steps must be between 0 and 10")
+    if not args.probe_steps:
+        validate_output_target(output)
 
     import unsloth  # noqa: F401
     import torch
@@ -62,9 +71,10 @@ def main() -> None:
     torch.set_float32_matmul_precision("high")
     model, tokenizer = FastLanguageModel.from_pretrained(
         model_name=config["base_model"],
+        revision=config.get("base_revision"),
         max_seq_length=config["max_length"],
-        load_in_4bit=False,
-        load_in_16bit=True,
+        load_in_4bit=config.get("quantization") == "nf4",
+        load_in_16bit=config.get("quantization", "bf16") == "bf16",
         full_finetuning=False,
     )
     model = FastLanguageModel.get_peft_model(
@@ -94,10 +104,11 @@ def main() -> None:
             ),
             gradient_accumulation_steps=config["gradient_accumulation_steps"],
             num_train_epochs=config["epochs"],
+            max_steps=args.probe_steps if args.probe_steps else -1,
             learning_rate=config["learning_rate"],
             warmup_ratio=0.05,
             logging_steps=5,
-            save_strategy="epoch",
+            save_strategy="no" if args.probe_steps else "epoch",
             save_total_limit=2,
             output_dir=str(output),
             optim="adamw_torch",
@@ -114,6 +125,13 @@ def main() -> None:
         os.environ.get("HOSTORA_TRAIN_RESUME") == "1" and bool(checkpoints)
     )
     result = trainer.train(resume_from_checkpoint=should_resume)
+    if args.probe_steps:
+        print(json.dumps({
+            "name": config["name"], "probe_steps": result.global_step,
+            "max_vram_gb": round(torch.cuda.max_memory_reserved() / 1024**3, 2),
+            "training_loss": result.training_loss,
+        }, indent=2))
+        return
     adapter = output / "adapter"
     model.save_pretrained(adapter)
     tokenizer.save_pretrained(adapter)
@@ -121,6 +139,8 @@ def main() -> None:
     manifest = {
         "name": config["name"],
         "base_model": config["base_model"],
+        "base_revision": config.get("base_revision"),
+        "quantization": config.get("quantization", "bf16"),
         "ollama_model": config["ollama_model"],
         "train_rows": len(dataset),
         "epochs": config["epochs"],

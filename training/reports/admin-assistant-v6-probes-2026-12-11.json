@@ -1,0 +1,42 @@
+{
+  "candidate": "admin-assistant-v6-9b",
+  "base_model": "unsloth/Qwen3.5-9B",
+  "base_revision": "005429cee5cb648998cf2b70eebdd83175989c9a",
+  "config_sha256": "b724552333e299ae019bf6aa7a3f280dafa6ff83dba2ab81189bdcd8cd2dd941",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "gpu_total_mib": 16311,
+  "data_sha256": {
+    "admin_assistant_v5_train.jsonl": "b4067041bcaccc56c0da4e4029271fcadd252e39a467a879431cbc249c286211",
+    "admin_assistant_v5_holdout.jsonl": "66ac9e2c2f072b52dcf19aaeecaab8d8cc9e17fef2c82e1c555935e6658d9706",
+    "admin_assistant_challenge_v5.jsonl": "3344136bb246792dda37bf77f9677241ab52fec60f63bef8025b48e454134eb5"
+  },
+  "synthetic_data": true,
+  "probes": [
+    {
+      "batch": 4,
+      "gradient_accumulation_steps": 2,
+      "probe_steps": 2,
+      "gpu_peak_mib": 11628,
+      "torch_reserved_peak_gib": 10.46,
+      "training_loss": 1.745490312576294
+    },
+    {
+      "batch": 8,
+      "gradient_accumulation_steps": 1,
+      "probe_steps": 2,
+      "gpu_peak_mib": 12649,
+      "torch_reserved_peak_gib": 11.46,
+      "training_loss": 1.7481122016906738
+    },
+    {
+      "batch": 12,
+      "gradient_accumulation_steps": 1,
+      "probe_steps": 2,
+      "gpu_peak_mib": 14302,
+      "torch_reserved_peak_gib": 12.87,
+      "training_loss": 1.632373332977295
+    }
+  ],
+  "selected_batch": 12,
+  "note": "Probe only; adapter quality and runtime promotion are not established."
+}

@@ -249,6 +249,68 @@ describe("trợ lý quản trị local", () => {
     expect(getPaymentStore().getPlanInventory("hostinger-single")!.quantity).toBe(before);
   });
 
+  it("chuẩn bị hóa đơn từ mã HSR rõ ràng khi Ollama không phản hồi", async () => {
+    const model = vi.fn();
+    vi.stubGlobal("fetch", model);
+    const store = getPaymentStore();
+    const sale = store.createSaleRequest({
+      productId: "hostinger-premium", provider: "Hostinger", productName: "Premium",
+      contact: "synthetic-direct-invoice@hostora.invalid",
+      profile: { customerName: "Khách thử nghiệm", phone: "", companyName: "Cửa hàng mẫu", businessType: "Bán lẻ", currentWebsite: "", mainOffer: "Hàng mẫu", serviceArea: "Toàn quốc", seoGoals: "", websiteStatus: "idea", websiteGoal: "Mở shop", targetCustomers: "Người mua trực tuyến", estimatedTraffic: "under_1k", budgetRange: "under_500k" },
+      consultationPreference: "ai", consultationChannel: "email",
+      pricing: { baseAmountVnd: 1_867_200, monthlyVnd: 38_900, billingMonths: 48, verifiedAt: "2026-10-23" },
+    });
+    const response = await askAssistant(request("/api/admin/assistant", {
+      messages: [{ role: "user", content: `Lập hóa đơn từ yêu cầu mua ${sale.id}` }],
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      autoEligible: true,
+      prepared: [{ action: { kind: "create_invoice", requestId: sale.id } }],
+    });
+    expect(store.listSaleRequests().find((item) => item.id === sale.id)?.status).toBe("new");
+    const invalid = await askAssistant(request("/api/admin/assistant", {
+      messages: [{ role: "user", content: "Lập hóa đơn từ yêu cầu mua HSR-FFFFFFFFFF" }],
+    }));
+    expect(invalid.status).toBe(200);
+    expect(await invalid.json()).toMatchObject({ autoEligible: false, prepared: [] });
+    expect(model).not.toHaveBeenCalled();
+    ollamaAnswer({ kind: "create_invoice", targetId: sale.id, answer: "Chỉ là giả định." });
+    const hypothetical = await askAssistant(request("/api/admin/assistant", {
+      messages: [{ role: "user", content: `Nếu lập hóa đơn từ yêu cầu mua ${sale.id} thì sao? Chưa thực hiện.` }],
+    }));
+    expect((await hypothetical.json() as { prepared: unknown[] }).prepared).toHaveLength(0);
+  });
+
+  it("chuẩn bị đủ ba lệnh rõ ràng theo thứ tự mà không cần Ollama", async () => {
+    const model = vi.fn();
+    vi.stubGlobal("fetch", model);
+    const productId = "hostora-direct-batch-test";
+    getCatalogStore().createProduct({
+      id: productId, provider: "HOSTORA", name: "Dịch vụ thử đa tác vụ",
+      category: "monitoring", priceFromVnd: null, billingUnit: "contact",
+      summary: "Dữ liệu tổng hợp cho kiểm thử.", bestFor: ["cửa hàng thử nghiệm"],
+      sourceUrl: "https://hostora.example/services/direct-batch-test",
+      verifiedAt: "2026-12-10", status: "draft",
+    });
+    const store = getPaymentStore();
+    const beforeSingle = store.getPlanInventory("hostinger-single")!.quantity;
+    const beforePremium = store.getPlanInventory("hostinger-premium")!.quantity;
+    const response = await askAssistant(request("/api/admin/assistant", {
+      messages: [{ role: "user", content: `Thêm 2 suất vào hostinger-single; thêm 3 suất vào hostinger-premium; xuất bản ${productId}` }],
+    }));
+    expect(response.status).toBe(200);
+    const body = await response.json() as { autoEligible: boolean; prepared: Array<{ action: { kind: string } }> };
+    expect(body.autoEligible).toBe(true);
+    expect(body.prepared.map((item) => item.action.kind)).toEqual([
+      "inventory_add", "inventory_add", "catalog_status",
+    ]);
+    expect(store.getPlanInventory("hostinger-single")!.quantity).toBe(beforeSingle);
+    expect(store.getPlanInventory("hostinger-premium")!.quantity).toBe(beforePremium);
+    expect(getCatalogStore().getProduct(productId)?.status).toBe("draft");
+    expect(model).not.toHaveBeenCalled();
+  });
+
   it("không hiểu từ đơn chung chung là mã gói Hostinger Đơn", async () => {
     ollamaAnswer({
       kind: "inventory_add", answer: "Chuẩn bị thêm suất.",
@@ -510,14 +572,14 @@ describe("trợ lý quản trị local", () => {
     expect((await executeAssistant(request("/api/admin/assistant/execute", { token: body.prepared[0].token }))).status).toBe(409);
   });
 
-  it("không tự chạy một phần khi model bỏ sót lệnh ghép hoặc admin phủ định bước", async () => {
+  it("chuẩn bị đủ lệnh ghép rõ ràng, nhưng không tự chạy khi một bước bị phủ định", async () => {
     ollamaAnswer({ kind: "inventory_add", targetId: "hostinger-single", amount: 2, answer: "Chuẩn bị thêm suất." });
     const omitted = await askAssistant(request("/api/admin/assistant", {
       messages: [{ role: "user", content: "Thêm 2 suất vào hostinger-single; thêm 3 suất vào hostinger-premium" }],
     }));
     const omittedBody = await omitted.json() as { autoEligible: boolean; prepared: unknown[] };
-    expect(omittedBody.prepared).toHaveLength(1);
-    expect(omittedBody.autoEligible).toBe(false);
+    expect(omittedBody.prepared).toHaveLength(2);
+    expect(omittedBody.autoEligible).toBe(true);
 
     const negated = await askAssistant(request("/api/admin/assistant", {
       messages: [{ role: "user", content: "Thêm 2 suất vào hostinger-single; đừng thêm 3 suất vào hostinger-premium" }],
